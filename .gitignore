@@ -1,19 +1,48 @@
-# Python bytecode and cache
+# Python bytecode, caches, and build artifacts
 __pycache__/
 *.py[cod]
 *$py.class
 backend/__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
 
-# Virtual Environments
+# Node / frontend auto-generated folders
+node_modules/
+.cache/
+coverage/
+
+# Python Virtual Environments
 venv/
 .venv/
 env/
 ENV/
+venv.bak/
+env.bak/
 
-# SQLite Database
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# SQLite Database and temporary journal/WAL files
 *.db
 *.sqlite
 *.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
 backend/barbershop.db
 
 # OS generated files
