@@ -1,0 +1,17 @@
+export interface AppointmentItem {
+    id: number;
+    name: string;
+    phone: string;
+    service_name: string;
+    date: string;
+    time: string;
+    status: 'active' | 'cancelled' | string;
+    created_at?: string;
+}
+
+export interface CancelAppointmentResponse {
+    status: string;
+    message?: string;
+    appointment_id?: number;
+    status_code?: string;
+}

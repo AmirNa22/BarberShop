@@ -1,0 +1,101 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { requestJson } from '../../lib/api';
+import { Layout, StateMessage, StatusBar, type ServerConnectionState } from '../../ui';
+import { ServiceCard } from './ServiceCard';
+import type { HealthResponse, ServiceItem } from './types';
+
+export function ServicesPage() {
+    const [serverStatus, setServerStatus] = useState<ServerConnectionState>('loading');
+    const [statusText, setStatusText] = useState<string>('در حال بررسی اتصال به سرور...');
+
+    const [services, setServices] = useState<ServiceItem[]>([]);
+    const [servicesState, setServicesState] = useState<'loading' | 'error' | 'ready'>('loading');
+
+    // شمارنده درخواست: پاسخ درخواست‌های قدیمی‌تر نادیده گرفته می‌شود
+    const statusRequestId = useRef(0);
+    const servicesRequestId = useRef(0);
+
+    const checkServerStatus = useCallback(async () => {
+        const id = ++statusRequestId.current;
+        setServerStatus('loading');
+        setStatusText('در حال بررسی اتصال به سرور...');
+        try {
+            const result = await requestJson<HealthResponse>('/api/test');
+            if (id !== statusRequestId.current) return;
+            if (!result.ok) throw new Error('خطا در پاسخ سرور');
+            setServerStatus('success');
+            setStatusText(result.data?.message || 'ارتباط با سرور برقرار است');
+        } catch {
+            if (id !== statusRequestId.current) return;
+            setServerStatus('error');
+            setStatusText('خطا در اتصال به سرور بک‌اند (پورت ۵۰۰۰)');
+        }
+    }, []);
+
+    const loadServices = useCallback(async () => {
+        const id = ++servicesRequestId.current;
+        setServicesState('loading');
+        try {
+            const result = await requestJson<ServiceItem[]>('/api/services');
+            if (id !== servicesRequestId.current) return;
+            if (!result.ok || !Array.isArray(result.data)) {
+                throw new Error(`خطای دریافت خدمات: ${result.status}`);
+            }
+            setServices(result.data);
+            setServicesState('ready');
+        } catch {
+            if (id !== servicesRequestId.current) return;
+            setServicesState('error');
+        }
+    }, []);
+
+    useEffect(() => {
+        document.title = 'Amir Style Studio | سامانه نوبت‌دهی آنلاین';
+        checkServerStatus();
+        loadServices();
+    }, [checkServerStatus, loadServices]);
+
+    const handleRetry = () => {
+        checkServerStatus();
+        loadServices();
+    };
+
+    return (
+        <Layout subtitle="خدمات تخصصی اصلاح و پیرایش آقایان" mode="home">
+            <StatusBar status={serverStatus} text={statusText} />
+
+            <section className="services-section">
+                <div className="section-header">
+                    <h2>لیست خدمات و تعرفه‌ها</h2>
+                    <p>یکی از خدمات زیر را برای مشاهده و رزرو انتخاب کنید:</p>
+                </div>
+
+                {servicesState === 'loading' && (
+                    <StateMessage
+                        id="services-loading"
+                        state="loading"
+                        message="در حال بارگذاری خدمات از سرور..."
+                    />
+                )}
+
+                {servicesState === 'error' && (
+                    <StateMessage
+                        id="services-error"
+                        state="error"
+                        message="⚠️ خطا در دریافت خدمات از سرور. لطفاً از روشن بودن بک‌اند اطمینان حاصل کنید."
+                        retryLabel="تلاش مجدد"
+                        onRetry={handleRetry}
+                    />
+                )}
+
+                {servicesState === 'ready' && (
+                    <div id="services-grid" className="services-grid">
+                        {services.map((service) => (
+                            <ServiceCard key={service.id} service={service} />
+                        ))}
+                    </div>
+                )}
+            </section>
+        </Layout>
+    );
+}
