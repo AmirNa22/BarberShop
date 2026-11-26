@@ -1,0 +1,83 @@
+from datetime import datetime
+from schemas.appointments import AppointmentCreate, VALID_SLOTS
+from services import ServiceError, open_db_connection
+
+
+def get_slots_availability(date: str) -> dict:
+    """محاسبه وضعیت آزاد/پر بودن بازه‌های زمانی ۳۰ دقیقه‌ای (قوانین R1 و R2)"""
+    date_str = (date or "").strip()
+    if not date_str:
+        raise ServiceError("پارامتر date الزامی است.", status_code=400)
+
+    conn = open_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT time FROM appointments WHERE date = ? AND status = 'active'",
+            (date_str,),
+        )
+        booked_times = {row["time"] for row in cursor.fetchall()}
+    finally:
+        conn.close()
+
+    slots = [
+        {
+            "time": slot,
+            "available": slot not in booked_times,
+        }
+        for slot in VALID_SLOTS
+    ]
+    return {"date": date_str, "slots": slots}
+
+
+def create_new_appointment(payload: AppointmentCreate) -> dict:
+    """اعتبارسنجی قوانین کسب‌وکار R1 تا R3 و ثبت نوبت جدید در دیتابیس"""
+    try:
+        appointment_datetime = datetime.strptime(f"{payload.date} {payload.time}", "%Y-%m-%d %H:%M")
+    except ValueError:
+        raise ServiceError("فرمت تاریخ یا ساعت صحیح نمی‌باشد.", status_code=400)
+
+    # قانون R3: ممانعت از رزرو در گذشته
+    if appointment_datetime < datetime.now():
+        raise ServiceError("امکان رزرو برای تاریخ یا ساعت گذشته وجود ندارد.", status_code=400)
+
+    conn = open_db_connection()
+    try:
+        cursor = conn.cursor()
+        # قانون R2: بررسی عدم تداخل نوبت در همان اسلات فعال
+        cursor.execute(
+            "SELECT id FROM appointments WHERE date = ? AND time = ? AND status = 'active'",
+            (payload.date, payload.time),
+        )
+        existing_appointment = cursor.fetchone()
+        if existing_appointment:
+            raise ServiceError(
+                "این ساعت قبلاً رزرو شده است. لطفاً بازه زمانی دیگری را انتخاب نمایید.",
+                status_code=409,
+            )
+
+        cursor.execute(
+            """
+            INSERT INTO appointments (name, phone, service_name, date, time, status)
+            VALUES (?, ?, ?, ?, ?, 'active')
+            """,
+            (payload.name, payload.phone, payload.service_name, payload.date, payload.time),
+        )
+        conn.commit()
+        appointment_id = cursor.lastrowid
+    finally:
+        conn.close()
+
+    return {
+        "status": "success",
+        "message": "نوبت شما با موفقیت ثبت شد.",
+        "appointment": {
+            "id": appointment_id,
+            "name": payload.name,
+            "phone": payload.phone,
+            "service_name": payload.service_name,
+            "date": payload.date,
+            "time": payload.time,
+            "status": "active",
+        },
+    }
