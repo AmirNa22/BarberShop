@@ -45,6 +45,15 @@ def test_get_appointments_empty_date_error(client):
     assert response.json()["status"] == "error"
 
 
+def test_get_appointments_invalid_date_format_error(client):
+    """حالت خطا GET /api/appointments: ارسال تاریخ با فرمت اشتباه با کد 422"""
+    response = client.get("/api/appointments", params={"date": "1405-13-40"})
+    assert response.status_code == 422
+    data = response.json()
+    assert data["status"] == "error"
+    assert "date" in data["errors"]
+
+
 def test_cancel_appointment_preserves_record_and_frees_slot_r4(client):
     """حالت درست POST /api/appointments/{id}/cancel (قانون R4): حفظ رکورد با وضعیت cancelled و آزاد شدن اسلات"""
     target_date = future_date_str()
@@ -139,3 +148,10 @@ def test_cancel_already_cancelled_appointment_error(client):
     second_cancel = client.post(f"/api/appointments/{apt_id}/cancel")
     assert second_cancel.status_code == 400
     assert second_cancel.json()["status"] == "error"
+
+
+def test_cancel_invalid_appointment_id_type_returns_422(client):
+    """حالت خطا POST /api/appointments/{id}/cancel: شناسه غیرعددی با کد 422"""
+    response = client.post("/api/appointments/abc/cancel")
+    assert response.status_code == 422
+    assert response.json()["status"] == "error"

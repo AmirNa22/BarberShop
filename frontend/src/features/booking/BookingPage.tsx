@@ -2,20 +2,28 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
     NETWORK_ERROR_MESSAGE,
+    extractApiErrors,
     isNetworkError,
     requestJson,
+    type ApiErrorBody,
 } from '../../lib/api';
 import {
     getTodayDateString,
     normalizeDigits,
     toPersianDigits,
 } from '../../lib/formatters';
-import { AlertBox, Button, Card, Layout } from '../../ui';
+import { AlertBox, Button, Card, FieldError, Layout } from '../../ui';
 import { BookingConfirmation } from './BookingConfirmation';
 import { SlotPicker } from './SlotPicker';
 import { useAvailableSlots } from './useAvailableSlots';
+import {
+    validateBookingField,
+    validateBookingForm,
+    type BookingField,
+    type BookingFieldErrors,
+    type BookingFormValues,
+} from './validation';
 import type {
-    ApiErrorBody,
     AppointmentSummary,
     BookingPayload,
     CreateAppointmentResponse,
@@ -38,6 +46,7 @@ export function BookingPage() {
     const [time, setTime] = useState('');
     const [slotsRefreshKey, setSlotsRefreshKey] = useState(0);
 
+    const [fieldErrors, setFieldErrors] = useState<BookingFieldErrors>({});
     const [formError, setFormError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [appointment, setAppointment] = useState<AppointmentSummary | null>(null);
@@ -46,6 +55,8 @@ export function BookingPage() {
     const errorRef = useRef<HTMLDivElement>(null);
     const nameInputRef = useRef<HTMLInputElement>(null);
     const phoneInputRef = useRef<HTMLInputElement>(null);
+    const serviceSelectRef = useRef<HTMLSelectElement>(null);
+    const dateInputRef = useRef<HTMLInputElement>(null);
 
     const { slots, status: slotsStatus } = useAvailableSlots(date, slotsRefreshKey);
 
@@ -82,60 +93,90 @@ export function BookingPage() {
         };
     }, [preselectedService]);
 
-    const showError = (message: string) => {
-        setFormError(message);
-        // پس از رندر پیام، صفحه به کادر خطا اسکرول می‌شود
-        setTimeout(() => errorRef.current?.scrollIntoView({ behavior: 'smooth' }), 0);
+    const currentValues = (overrides: Partial<BookingFormValues> = {}): BookingFormValues => ({
+        name,
+        phone,
+        service_name: serviceName,
+        date,
+        time,
+        ...overrides,
+    });
+
+    const clearOrUpdateFieldError = (field: BookingField, values: BookingFormValues) => {
+        if (!fieldErrors[field]) return;
+        const msg = validateBookingField(field, values);
+        setFieldErrors((prev) => {
+            const next = { ...prev };
+            if (msg) next[field] = msg;
+            else delete next[field];
+            return next;
+        });
+    };
+
+    const handleFieldBlur = (field: BookingField) => {
+        const msg = validateBookingField(field, currentValues());
+        setFieldErrors((prev) => {
+            const next = { ...prev };
+            if (msg) next[field] = msg;
+            else delete next[field];
+            return next;
+        });
+    };
+
+    const focusFirstError = (errors: BookingFieldErrors) => {
+        if (errors.name) {
+            nameInputRef.current?.focus();
+        } else if (errors.phone) {
+            phoneInputRef.current?.focus();
+        } else if (errors.service_name) {
+            serviceSelectRef.current?.focus();
+        } else if (errors.date) {
+            dateInputRef.current?.focus();
+        } else if (errors.time) {
+            slotsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
     };
 
     const handleDateChange = (value: string) => {
         setDate(value);
         setTime('');
+        const nextValues = currentValues({ date: value, time: '' });
+        clearOrUpdateFieldError('date', nextValues);
+        if (fieldErrors.time) {
+            setFieldErrors((prev) => {
+                const next = { ...prev };
+                delete next.time;
+                return next;
+            });
+        }
+    };
+
+    const handleSlotSelect = (selectedTime: string) => {
+        setTime(selectedTime);
+        clearOrUpdateFieldError('time', currentValues({ time: selectedTime }));
     };
 
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setFormError(null);
 
-        const normalizedPhone = normalizeDigits(phone.trim());
-        const trimmedName = name.trim();
+        const values = currentValues();
+        const clientErrors = validateBookingForm(values);
 
+        if (Object.keys(clientErrors).length > 0) {
+            setFieldErrors(clientErrors);
+            focusFirstError(clientErrors);
+            return;
+        }
+
+        setFieldErrors({});
         const payload: BookingPayload = {
-            name: trimmedName,
-            phone: normalizedPhone,
-            service_name: serviceName,
-            date,
-            time: time.trim(),
+            name: values.name.trim().replace(/\s+/g, ' '),
+            phone: normalizeDigits(values.phone.trim()),
+            service_name: values.service_name.trim(),
+            date: values.date.trim(),
+            time: values.time.trim(),
         };
-
-        if (!payload.name || !payload.phone || !payload.service_name || !payload.date) {
-            showError('لطفاً تمامی فیلدهای نام، شماره تماس، نوع خدمت و تاریخ را تکمیل فرمایید.');
-            return;
-        }
-
-        if (!payload.time) {
-            showError('⚠️ لطفاً یکی از ساعت‌های آزاد را از بین گزینه‌ها انتخاب فرمایید.');
-            slotsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            return;
-        }
-
-        if (payload.name.length > 50) {
-            showError('⚠️ نام و نام خانوادگی نباید بیشتر از ۵۰ کاراکتر باشد.');
-            nameInputRef.current?.focus();
-            return;
-        }
-
-        if (payload.name.length < 2) {
-            showError('⚠️ نام و نام خانوادگی باید حداقل دارای ۲ کاراکتر باشد.');
-            nameInputRef.current?.focus();
-            return;
-        }
-
-        if (!/^09\d{9}$/.test(payload.phone)) {
-            showError('⚠️ شماره موبایل نامعتبر است. شماره باید ۱۱ رقم بوده و با ۰۹ شروع شود (مثال: 09123456789).');
-            phoneInputRef.current?.focus();
-            return;
-        }
 
         setSubmitting(true);
         try {
@@ -149,7 +190,26 @@ export function BookingPage() {
             );
 
             if (!result.ok || !result.data?.appointment) {
-                throw new Error(result.data?.message || 'خطا در ثبت نوبت');
+                const parsed = extractApiErrors(result.data, 'خطا در ثبت نوبت');
+                const mappedFieldErrors: BookingFieldErrors = {};
+                const knownFields: BookingField[] = ['name', 'phone', 'service_name', 'date', 'time'];
+                for (const key of knownFields) {
+                    if (parsed.fieldErrors[key]) {
+                        mappedFieldErrors[key] = parsed.fieldErrors[key];
+                    }
+                }
+
+                if (Object.keys(mappedFieldErrors).length > 0) {
+                    setFieldErrors(mappedFieldErrors);
+                    focusFirstError(mappedFieldErrors);
+                }
+
+                // در خطاهای 400 / 409 یا خطاهای بدون فیلد مشخص، پیام خوانا در کادر بالای فرم هم نمایش داده شود
+                if (result.status !== 422 || Object.keys(mappedFieldErrors).length === 0) {
+                    setFormError(`⚠️ ${parsed.message}`);
+                    setTimeout(() => errorRef.current?.scrollIntoView({ behavior: 'smooth' }), 0);
+                }
+                return;
             }
 
             setAppointment(result.data.appointment);
@@ -162,7 +222,8 @@ export function BookingPage() {
             if (isNetworkError(err)) {
                 message = NETWORK_ERROR_MESSAGE;
             }
-            showError(`⚠️ ${message}`);
+            setFormError(`⚠️ ${message}`);
+            setTimeout(() => errorRef.current?.scrollIntoView({ behavior: 'smooth' }), 0);
         } finally {
             setSubmitting(false);
         }
@@ -174,6 +235,7 @@ export function BookingPage() {
         setServiceName('');
         setDate(getTodayDateString());
         setTime('');
+        setFieldErrors({});
         setFormError(null);
         setSlotsRefreshKey((k) => k + 1);
         setAppointment(null);
@@ -203,7 +265,7 @@ export function BookingPage() {
                         <AlertBox id="form-error" type="error" message={formError} />
                     </div>
 
-                    <form id="booking-form" className="booking-form" onSubmit={handleSubmit}>
+                    <form id="booking-form" className="booking-form" noValidate onSubmit={handleSubmit}>
                         <div className="form-group">
                             <label htmlFor="customer-name">نام و نام خانوادگی:</label>
                             <input
@@ -211,12 +273,20 @@ export function BookingPage() {
                                 type="text"
                                 id="customer-name"
                                 name="name"
-                                required
                                 maxLength={50}
                                 placeholder="مثال: علی احمدی"
+                                className={fieldErrors.name ? 'input-error' : undefined}
+                                aria-invalid={Boolean(fieldErrors.name)}
+                                aria-describedby={fieldErrors.name ? 'name-error' : undefined}
                                 value={name}
-                                onChange={(e) => setName(e.target.value)}
+                                onChange={(e) => {
+                                    const val = e.target.value;
+                                    setName(val);
+                                    clearOrUpdateFieldError('name', currentValues({ name: val }));
+                                }}
+                                onBlur={() => handleFieldBlur('name')}
                             />
+                            <FieldError id="name-error" message={fieldErrors.name} />
                         </div>
 
                         <div className="form-group">
@@ -226,25 +296,39 @@ export function BookingPage() {
                                 type="tel"
                                 id="customer-phone"
                                 name="phone"
-                                required
                                 maxLength={11}
-                                pattern="09[0-9]{9}"
-                                title="شماره موبایل باید ۱۱ رقم بوده و با ۰۹ شروع شود (مثال: 09123456789)"
                                 placeholder="مثال: 09123456789"
                                 dir="ltr"
+                                className={fieldErrors.phone ? 'input-error' : undefined}
+                                aria-invalid={Boolean(fieldErrors.phone)}
+                                aria-describedby={fieldErrors.phone ? 'phone-error' : undefined}
                                 value={phone}
-                                onChange={(e) => setPhone(e.target.value)}
+                                onChange={(e) => {
+                                    const val = e.target.value;
+                                    setPhone(val);
+                                    clearOrUpdateFieldError('phone', currentValues({ phone: val }));
+                                }}
+                                onBlur={() => handleFieldBlur('phone')}
                             />
+                            <FieldError id="phone-error" message={fieldErrors.phone} />
                         </div>
 
                         <div className="form-group">
                             <label htmlFor="service-select">نوع خدمت:</label>
                             <select
+                                ref={serviceSelectRef}
                                 id="service-select"
                                 name="service_name"
-                                required
+                                className={fieldErrors.service_name ? 'input-error' : undefined}
+                                aria-invalid={Boolean(fieldErrors.service_name)}
+                                aria-describedby={fieldErrors.service_name ? 'service-error' : undefined}
                                 value={serviceName}
-                                onChange={(e) => setServiceName(e.target.value)}
+                                onChange={(e) => {
+                                    const val = e.target.value;
+                                    setServiceName(val);
+                                    clearOrUpdateFieldError('service_name', currentValues({ service_name: val }));
+                                }}
+                                onBlur={() => handleFieldBlur('service_name')}
                             >
                                 {servicesState === 'loading' && (
                                     <option value="">در حال دریافت لیست خدمات...</option>
@@ -263,32 +347,38 @@ export function BookingPage() {
                                     </>
                                 )}
                             </select>
+                            <FieldError id="service-error" message={fieldErrors.service_name} />
                         </div>
 
                         <div className="form-group">
                             <label htmlFor="date-input">تاریخ و روز حضور:</label>
-                            <div className="date-picker-card">
+                            <div className={`date-picker-card${fieldErrors.date ? ' input-error' : ''}`}>
                                 <input
+                                    ref={dateInputRef}
                                     type="date"
                                     id="date-input"
                                     name="date"
-                                    required
                                     min={todayStr}
+                                    className={fieldErrors.date ? 'input-error' : undefined}
+                                    aria-invalid={Boolean(fieldErrors.date)}
+                                    aria-describedby={fieldErrors.date ? 'date-error' : undefined}
                                     value={date}
                                     onChange={(e) => handleDateChange(e.target.value)}
+                                    onBlur={() => handleFieldBlur('date')}
                                 />
                                 <span className="date-picker-hint">📅 روز مورد نظر خود را انتخاب فرمایید</span>
                             </div>
+                            <FieldError id="date-error" message={fieldErrors.date} />
                         </div>
 
                         <div className="form-group">
                             <label>ساعت‌های در دسترس (اسلات‌های ۳۰ دقیقه‌ای):</label>
-                            <div ref={slotsRef}>
+                            <div ref={slotsRef} className={fieldErrors.time ? 'slots-error' : undefined}>
                                 <SlotPicker
                                     status={slotsStatus}
                                     slots={slots}
                                     selectedTime={time}
-                                    onSelect={setTime}
+                                    onSelect={handleSlotSelect}
                                 />
                             </div>
                             {time && (
@@ -296,6 +386,7 @@ export function BookingPage() {
                                     ✓ ساعت انتخابی شما: <strong id="selected-slot-time">{toPersianDigits(time)}</strong>
                                 </div>
                             )}
+                            <FieldError id="time-error" message={fieldErrors.time} />
                         </div>
 
                         <Button type="submit" block loading={submitting}>

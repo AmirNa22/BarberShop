@@ -11,6 +11,9 @@ VALID_SLOTS = [
     "18:00", "18:30", "19:00", "19:30"
 ]
 
+ISO_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+IR_PHONE_PATTERN = re.compile(r"^09\d{9}$")
+
 
 def normalize_digits(text: str) -> str:
     """تبدیل ارقام فارسی و عربی به ارقام انگلیسی"""
@@ -23,6 +26,18 @@ def normalize_digits(text: str) -> str:
     return text
 
 
+def parse_iso_date(value: str) -> str:
+    """بررسی دقیق فرمت تاریخ YYYY-MM-DD و معتبر بودن تاریخ میلادی"""
+    date_str = normalize_digits((value or "").strip())
+    if not ISO_DATE_PATTERN.match(date_str):
+        raise ValueError("فرمت تاریخ صحیح نمی‌باشد (فرمت استاندارد: YYYY-MM-DD).")
+    try:
+        datetime.strptime(date_str, "%Y-%m-%d")
+    except ValueError:
+        raise ValueError("فرمت تاریخ صحیح نمی‌باشد (فرمت استاندارد: YYYY-MM-DD).")
+    return date_str
+
+
 class AppointmentCreate(BaseModel):
     name: str = Field(..., description="نام و نام خانوادگی مشتری")
     phone: str = Field(..., description="شماره موبایل ۱۱ رقمی معتبر ایران")
@@ -33,43 +48,44 @@ class AppointmentCreate(BaseModel):
     @field_validator("name")
     @classmethod
     def validate_name(cls, v: str) -> str:
-        v = (v or "").strip()
-        if len(v) < 2:
-            raise ValueError("نام و نام خانوادگی باید حداقل دارای ۲ کاراکتر باشد.")
-        if len(v) > 50:
+        collapsed = " ".join((v or "").split())
+        if not collapsed:
+            raise ValueError("وارد کردن نام و نام خانوادگی الزامی است.")
+        if len(collapsed) < 2:
+            raise ValueError("نام و نام خانوادگی باید حداقل دارای ۲ کاراکتر معتبر باشد.")
+        if len(collapsed) > 50:
             raise ValueError("نام و نام خانوادگی نباید بیشتر از ۵۰ کاراکتر باشد.")
-        return v
+        return collapsed
 
     @field_validator("phone")
     @classmethod
     def validate_phone(cls, v: str) -> str:
-        v = normalize_digits((v or "").strip())
-        if not re.match(r"^09\d{9}$", v):
+        normalized = normalize_digits((v or "").strip())
+        if not normalized:
+            raise ValueError("وارد کردن شماره موبایل الزامی است.")
+        if not IR_PHONE_PATTERN.match(normalized):
             raise ValueError("شماره موبایل نامعتبر است. شماره باید ۱۱ رقم بوده و با ۰۹ شروع شود (مثال: 09123456789).")
-        return v
+        return normalized
 
     @field_validator("service_name")
     @classmethod
     def validate_service_name(cls, v: str) -> str:
-        v = (v or "").strip()
-        if not v:
+        collapsed = " ".join((v or "").split())
+        if not collapsed:
             raise ValueError("انتخاب خدمت الزامی است.")
-        return v
+        return collapsed
 
     @field_validator("time")
     @classmethod
     def validate_time(cls, v: str) -> str:
-        v = (v or "").strip()
-        if v not in VALID_SLOTS:
+        cleaned = normalize_digits((v or "").strip())
+        if not cleaned:
+            raise ValueError("انتخاب ساعت حضور الزامی است.")
+        if cleaned not in VALID_SLOTS:
             raise ValueError("ساعت انتخابی نامعتبر است. ساعات کاری بین ۱۰:۰۰ تا ۲۰:۰۰ و در بازه‌های ۳۰ دقیقه‌ای می‌باشد.")
-        return v
+        return cleaned
 
     @field_validator("date")
     @classmethod
     def validate_date(cls, v: str) -> str:
-        v = (v or "").strip()
-        try:
-            datetime.strptime(v, "%Y-%m-%d")
-        except ValueError:
-            raise ValueError("فرمت تاریخ صحیح نمی‌باشد (فرمت استاندارد: YYYY-MM-DD).")
-        return v
+        return parse_iso_date(v)

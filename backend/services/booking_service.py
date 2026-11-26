@@ -1,13 +1,22 @@
 from datetime import datetime
-from schemas.appointments import AppointmentCreate, VALID_SLOTS
+from schemas.appointments import AppointmentCreate, VALID_SLOTS, parse_iso_date
 from services import ServiceError, open_db_connection
+
+
+def validate_query_date(date: str) -> str:
+    """اعتبارسنجی تاریخ ارسالی در Query Parameter"""
+    date_str = (date or "").strip()
+    if not date_str:
+        raise ServiceError("پارامتر date الزامی است.", status_code=400, field="date")
+    try:
+        return parse_iso_date(date_str)
+    except ValueError as exc:
+        raise ServiceError(str(exc), status_code=422, field="date")
 
 
 def get_slots_availability(date: str) -> dict:
     """محاسبه وضعیت آزاد/پر بودن بازه‌های زمانی ۳۰ دقیقه‌ای (قوانین R1 و R2)"""
-    date_str = (date or "").strip()
-    if not date_str:
-        raise ServiceError("پارامتر date الزامی است.", status_code=400)
+    date_str = validate_query_date(date)
 
     conn = open_db_connection()
     try:
@@ -35,15 +44,28 @@ def create_new_appointment(payload: AppointmentCreate) -> dict:
     try:
         appointment_datetime = datetime.strptime(f"{payload.date} {payload.time}", "%Y-%m-%d %H:%M")
     except ValueError:
-        raise ServiceError("فرمت تاریخ یا ساعت صحیح نمی‌باشد.", status_code=400)
+        raise ServiceError("فرمت تاریخ یا ساعت صحیح نمی‌باشد.", status_code=422, field="date")
 
     # قانون R3: ممانعت از رزرو در گذشته
     if appointment_datetime < datetime.now():
-        raise ServiceError("امکان رزرو برای تاریخ یا ساعت گذشته وجود ندارد.", status_code=400)
+        raise ServiceError("امکان رزرو برای تاریخ یا ساعت گذشته وجود ندارد.", status_code=400, field="time")
 
     conn = open_db_connection()
     try:
         cursor = conn.cursor()
+
+        # بررسی وجود واقعی خدمت در پایگاه‌داده
+        cursor.execute(
+            "SELECT id FROM services WHERE name = ?",
+            (payload.service_name,),
+        )
+        if not cursor.fetchone():
+            raise ServiceError(
+                "خدمت انتخاب‌شده در فهرست خدمات سامانه وجود ندارد.",
+                status_code=422,
+                field="service_name",
+            )
+
         # قانون R2: بررسی عدم تداخل نوبت در همان اسلات فعال
         cursor.execute(
             "SELECT id FROM appointments WHERE date = ? AND time = ? AND status = 'active'",
@@ -54,6 +76,7 @@ def create_new_appointment(payload: AppointmentCreate) -> dict:
             raise ServiceError(
                 "این ساعت قبلاً رزرو شده است. لطفاً بازه زمانی دیگری را انتخاب نمایید.",
                 status_code=409,
+                field="time",
             )
 
         cursor.execute(

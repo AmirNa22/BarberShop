@@ -34,34 +34,63 @@ app.add_middleware(
 )
 
 
+def _translate_pydantic_message(err: dict) -> str:
+    """تبدیل پیام‌های پیش‌فرض Pydantic به پیام فارسی خوانا"""
+    raw_msg = str(err.get("msg", "داده‌های ارسالی نامعتبر است."))
+    if raw_msg.startswith("Value error, "):
+        return raw_msg.replace("Value error, ", "", 1)
+
+    err_type = err.get("type", "")
+    if err_type == "missing" or raw_msg == "Field required":
+        return "تکمیل این فیلد الزامی است."
+    if err_type == "string_type":
+        return "مقدار واردشده باید به صورت متن باشد."
+    if err_type == "int_parsing":
+        return "شناسه عددی معتبر نیست."
+    if err_type == "json_invalid":
+        return "ساختار JSON ارسالی معتبر نیست."
+    return raw_msg
+
+
 # ----------------- مدیریت یکپارچه خطاها -----------------
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request, exc: RequestValidationError):
-    errors = exc.errors()
-    msg = errors[0].get("msg", "داده‌های ارسالی نامعتبر است.") if errors else "داده‌های ارسالی نامعتبر است."
-    if msg.startswith("Value error, "):
-        msg = msg.replace("Value error, ", "")
+    errors: dict[str, str] = {}
+    for err in exc.errors():
+        loc = err.get("loc") or ()
+        field_name = str(loc[-1]) if loc else "body"
+        if field_name not in errors:
+            errors[field_name] = _translate_pydantic_message(err)
+
+    first_message = next(iter(errors.values()), "داده‌های ارسالی نامعتبر است.")
     return JSONResponse(
-        status_code=status.HTTP_400_BAD_REQUEST,
-        content={"status": "error", "message": msg},
+        status_code=422,
+        content={
+            "status": "error",
+            "message": first_message,
+            "errors": errors,
+        },
     )
 
 
 @app.exception_handler(ValueError)
 async def value_error_handler(request, exc: ValueError):
     return JSONResponse(
-        status_code=status.HTTP_400_BAD_REQUEST,
+        status_code=422,
         content={"status": "error", "message": str(exc)},
     )
 
 
 @app.exception_handler(ServiceError)
 async def service_error_handler(request, exc: ServiceError):
+    content: dict = {"status": "error", "message": exc.message}
+    if exc.field:
+        content["errors"] = {exc.field: exc.message}
     return JSONResponse(
         status_code=exc.status_code,
-        content={"status": "error", "message": exc.message},
+        content=content,
     )
 
 

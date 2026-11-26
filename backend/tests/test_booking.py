@@ -48,13 +48,22 @@ def test_get_available_slots_empty_date_error(client):
     assert "date" in data["message"]
 
 
+def test_get_available_slots_invalid_date_format_error(client):
+    """حالت خطا GET /api/available-slots: ارسال تاریخ با فرمت نامعتبر با کد 422"""
+    response = client.get("/api/available-slots", params={"date": "2026-99-99"})
+    assert response.status_code == 422
+    data = response.json()
+    assert data["status"] == "error"
+    assert "date" in data["errors"]
+
+
 def test_create_appointment_success_with_persian_digits(client):
     """حالت درست POST /api/appointments: ثبت نوبت معتبر همراه با نرمال‌سازی ارقام فارسی موبایل"""
     target_date = future_date_str()
     response = client.post(
         "/api/appointments",
         json={
-            "name": "محمد محمدی",
+            "name": "  محمد   محمدی  ",
             "phone": "۰۹۱۲۱۱۱۲۲۳۳",
             "service_name": "اصلاح مو و ریش",
             "date": target_date,
@@ -64,6 +73,7 @@ def test_create_appointment_success_with_persian_digits(client):
     assert response.status_code == 201
     data = response.json()
     assert data["status"] == "success"
+    assert data["appointment"]["name"] == "محمد محمدی"
     assert data["appointment"]["phone"] == "09121112233"
     assert data["appointment"]["status"] == "active"
     assert data["appointment"]["id"] >= 1
@@ -110,7 +120,7 @@ def test_create_appointment_past_date_rejected_r3(client):
 
 
 def test_create_appointment_invalid_slot_rejected_r1(client):
-    """حالت خطا POST /api/appointments (قانون R1): رد کردن ساعت خارج از اسلات‌های ۳۰ دقیقه‌ای"""
+    """حالت خطا POST /api/appointments (قانون R1): رد کردن ساعت خارج از اسلات‌های ۳۰ دقیقه‌ای با کد 422"""
     response = client.post(
         "/api/appointments",
         json={
@@ -121,12 +131,14 @@ def test_create_appointment_invalid_slot_rejected_r1(client):
             "time": "09:15",
         },
     )
-    assert response.status_code == 400
-    assert response.json()["status"] == "error"
+    assert response.status_code == 422
+    data = response.json()
+    assert data["status"] == "error"
+    assert "time" in data["errors"]
 
 
 def test_create_appointment_invalid_phone_or_short_name_error(client):
-    """حالت خطا POST /api/appointments: رد شماره موبایل نامعتبر یا نام کوتاه‌تر از ۲ کاراکتر"""
+    """حالت خطا POST /api/appointments: رد شماره موبایل نامعتبر یا نام کوتاه‌تر از ۲ کاراکتر با کد 422"""
     bad_phone_res = client.post(
         "/api/appointments",
         json={
@@ -137,8 +149,9 @@ def test_create_appointment_invalid_phone_or_short_name_error(client):
             "time": "16:00",
         },
     )
-    assert bad_phone_res.status_code == 400
+    assert bad_phone_res.status_code == 422
     assert bad_phone_res.json()["status"] == "error"
+    assert "phone" in bad_phone_res.json()["errors"]
 
     short_name_res = client.post(
         "/api/appointments",
@@ -150,5 +163,66 @@ def test_create_appointment_invalid_phone_or_short_name_error(client):
             "time": "16:30",
         },
     )
-    assert short_name_res.status_code == 400
+    assert short_name_res.status_code == 422
     assert short_name_res.json()["status"] == "error"
+    assert "name" in short_name_res.json()["errors"]
+
+
+def test_create_appointment_whitespace_name_and_bad_phone_variants_422(client):
+    """حالت خطا POST /api/appointments: رد نام فقط با فاصله و فرمت‌های غلط موبایل"""
+    blank_name_res = client.post(
+        "/api/appointments",
+        json={
+            "name": "     ",
+            "phone": "09123456789",
+            "service_name": "اصلاح مو",
+            "date": future_date_str(),
+            "time": "17:00",
+        },
+    )
+    assert blank_name_res.status_code == 422
+    assert "name" in blank_name_res.json()["errors"]
+
+    for bad_phone in ["0912345", "0912345678a", "9123456789"]:
+        res = client.post(
+            "/api/appointments",
+            json={
+                "name": "علی رضایی",
+                "phone": bad_phone,
+                "service_name": "اصلاح مو",
+                "date": future_date_str(),
+                "time": "17:00",
+            },
+        )
+        assert res.status_code == 422
+        assert "phone" in res.json()["errors"]
+
+
+def test_create_appointment_invalid_date_and_unknown_service_422(client):
+    """حالت خطا POST /api/appointments: رد فرمت تاریخ اشتباه و خدمت ناموجود در دیتابیس"""
+    for bad_date in ["2026-5-1", "2026/12/01", "2026-02-30"]:
+        bad_date_res = client.post(
+            "/api/appointments",
+            json={
+                "name": "علی رضایی",
+                "phone": "09123456789",
+                "service_name": "اصلاح مو",
+                "date": bad_date,
+                "time": "17:00",
+            },
+        )
+        assert bad_date_res.status_code == 422
+        assert "date" in bad_date_res.json()["errors"]
+
+    unknown_service_res = client.post(
+        "/api/appointments",
+        json={
+            "name": "علی رضایی",
+            "phone": "09123456789",
+            "service_name": "خدمت خیالی",
+            "date": future_date_str(),
+            "time": "17:00",
+        },
+    )
+    assert unknown_service_res.status_code == 422
+    assert "service_name" in unknown_service_res.json()["errors"]

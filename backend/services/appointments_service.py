@@ -1,11 +1,10 @@
 from services import ServiceError, open_db_connection
+from services.booking_service import validate_query_date
 
 
 def list_appointments_by_date(date: str) -> list[dict]:
     """دریافت لیست نوبت‌های یک تاریخ مشخص به ترتیب ساعت حضور"""
-    date_str = (date or "").strip()
-    if not date_str:
-        raise ServiceError("پارامتر date الزامی است.", status_code=400)
+    date_str = validate_query_date(date)
 
     conn = open_db_connection()
     try:

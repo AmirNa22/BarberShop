@@ -1,8 +1,10 @@
+import logging
 from fastapi import APIRouter, Query, status
 from fastapi.responses import JSONResponse
 from services import ServiceError
 from services.appointments_service import cancel_appointment_by_id, list_appointments_by_date
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -13,10 +15,11 @@ def get_appointments(date: str = Query(..., description="تاریخ مورد ن�
         return list_appointments_by_date(date)
     except ServiceError:
         raise
-    except Exception as e:
+    except Exception:
+        logger.exception("خطای داخلی هنگام دریافت لیست نوبت‌ها")
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={"status": "error", "message": f"خطای سرور: {str(e)}"},
+            content={"status": "error", "message": "خطای داخلی سرور هنگام دریافت نوبت‌ها رخ داد."},
         )
 
 
@@ -27,8 +30,9 @@ def cancel_appointment(appointment_id: int):
         return cancel_appointment_by_id(appointment_id)
     except ServiceError:
         raise
-    except Exception as e:
+    except Exception:
+        logger.exception("خطای داخلی هنگام لغو نوبت")
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={"status": "error", "message": f"خطای سرور: {str(e)}"},
+            content={"status": "error", "message": "خطای داخلی سرور هنگام لغو نوبت رخ داد."},
         )

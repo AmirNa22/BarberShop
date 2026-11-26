@@ -13,10 +13,72 @@ export class RequestTimeoutError extends Error {
     }
 }
 
+export interface FastApiValidationDetail {
+    loc?: Array<string | number>;
+    msg?: string;
+    type?: string;
+}
+
+export interface ApiErrorBody {
+    status?: string;
+    message?: string;
+    errors?: Record<string, string>;
+    detail?: FastApiValidationDetail[] | string;
+}
+
+export interface ParsedApiError {
+    message: string;
+    fieldErrors: Record<string, string>;
+}
+
 export interface ApiResult<T> {
     ok: boolean;
     status: number;
     data: T | null;
+}
+
+function cleanValidationMessage(msg: string): string {
+    return msg.startsWith('Value error, ') ? msg.replace('Value error, ', '') : msg;
+}
+
+/**
+ * استخراج پیام خطای خوانا و نقشه خطاهای هر فیلد از پاسخ‌های 400 و 422 (سفارشی یا استاندارد Pydantic)
+ */
+export function extractApiErrors(
+    data: ApiErrorBody | null | undefined,
+    fallbackMessage = 'خطایی در پردازش درخواست رخ داده است.'
+): ParsedApiError {
+    const fieldErrors: Record<string, string> = {};
+
+    if (data?.errors && typeof data.errors === 'object') {
+        for (const [field, msg] of Object.entries(data.errors)) {
+            if (typeof msg === 'string' && msg.trim()) {
+                fieldErrors[field] = cleanValidationMessage(msg);
+            }
+        }
+    }
+
+    if (Array.isArray(data?.detail)) {
+        for (const item of data.detail) {
+            const loc = item.loc;
+            const field = loc && loc.length > 0 ? String(loc[loc.length - 1]) : '';
+            const rawMsg = item.msg ? cleanValidationMessage(item.msg) : '';
+            if (field && rawMsg && !fieldErrors[field]) {
+                fieldErrors[field] = rawMsg;
+            }
+        }
+    }
+
+    const firstFieldMessage = Object.values(fieldErrors)[0];
+    let message = data?.message ? cleanValidationMessage(data.message) : '';
+    if (!message && typeof data?.detail === 'string') {
+        message = data.detail;
+    }
+    if (!message) {
+        message = firstFieldMessage || fallbackMessage;
+    }
+
+    return { message, fieldErrors };
 }
 
 /**

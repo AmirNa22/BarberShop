@@ -424,6 +424,31 @@
         box-shadow: 0 0 0 3px var(--color-coral-glow);
     }
 
+    .form-group .input-error,
+    .date-picker-card.input-error,
+    .date-picker-card input[type="date"].input-error {
+        border-color: #dc2626 !important;
+        background-color: #fffafa;
+    }
+
+    .form-group .input-error:focus {
+        box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18);
+    }
+
+    .slots-grid.slots-error {
+        padding: 8px;
+        border: 1.5px solid #dc2626;
+        border-radius: var(--radius-btn);
+        background-color: #fffafa;
+    }
+
+    .field-error {
+        margin-top: 6px;
+        font-size: 0.84rem;
+        font-weight: 500;
+        color: #c62828;
+    }
+
     .date-picker-card {
         background: #FFFFFF;
         border: 1.5px solid rgba(20, 33, 61, 0.16);
