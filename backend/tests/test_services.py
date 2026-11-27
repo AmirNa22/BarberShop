@@ -3,7 +3,10 @@ import app as app_module
 
 
 def future_date_str(days_ahead: int = 12) -> str:
-    return (datetime.now() + timedelta(days=days_ahead)).strftime("%Y-%m-%d")
+    dt = datetime.now() + timedelta(days=days_ahead)
+    if dt.weekday() == 4:  # جمعه پیش‌فرض تعطیل است
+        dt += timedelta(days=1)
+    return dt.strftime("%Y-%m-%d")
 
 
 def test_health_check_success(client):

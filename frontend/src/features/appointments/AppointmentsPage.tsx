@@ -131,6 +131,7 @@ export function AppointmentsPage() {
             navLinks={[
                 { to: '/', label: '← صفحه اصلی' },
                 { to: '/admin/services', label: '✂️ مدیریت خدمات' },
+                { to: '/admin/working-hours', label: '⏰ ساعت کاری' },
                 { to: '/booking', label: '+ ثبت نوبت' },
             ]}
             onLogout={logout}

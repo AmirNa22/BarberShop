@@ -13,6 +13,7 @@ VALID_SLOTS = [
 
 ISO_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 IR_PHONE_PATTERN = re.compile(r"^09\d{9}$")
+HALF_HOUR_TIME_PATTERN = re.compile(r"^([01]\d|2[0-3]):(00|30)$")
 
 
 def normalize_digits(text: str) -> str:
@@ -81,8 +82,8 @@ class AppointmentCreate(BaseModel):
         cleaned = normalize_digits((v or "").strip())
         if not cleaned:
             raise ValueError("انتخاب ساعت حضور الزامی است.")
-        if cleaned not in VALID_SLOTS:
-            raise ValueError("ساعت انتخابی نامعتبر است. ساعات کاری بین ۱۰:۰۰ تا ۲۰:۰۰ و در بازه‌های ۳۰ دقیقه‌ای می‌باشد.")
+        if not HALF_HOUR_TIME_PATTERN.match(cleaned):
+            raise ValueError("ساعت انتخابی نامعتبر است. نوبت‌ها در بازه‌های ۳۰ دقیقه‌ای (مثلاً ۱۰:۰۰ یا ۱۰:۳۰) ثبت می‌شوند.")
         return cleaned
 
     @field_validator("date")

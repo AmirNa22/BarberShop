@@ -12,6 +12,7 @@
 | کار روی لیست خدمات، قیمت/مدت‌زمان اولیه یا بررسی سلامت سرور | [features/services.md](features/services.md) | سناریوها، خطاها و مسیرهای API مربوط به خدمات |
 | کار روی فرم رزرو، بازه‌های ۳۰ دقیقه‌ای یا قوانین `R1` تا `R3` | [features/booking.md](features/booking.md) | سناریوهای رزرو، اعتبارسنجی نام/موبایل، قوانین `R1`، `R2`، `R3` و خطاها |
 | کار روی ورود مدیر، رمز هش‌شده و محافظت از مسیرهای پنل مدیریت | [features/auth.md](features/auth.md) | سناریوها، قوانین امنیتی و APIهای ورود (`login` و `me`) |
+| کار روی ساعات کاری هفته، تعطیلات خاص و مرخصی ساعتی (`R6` و `R7`) | [features/working-hours.md](features/working-hours.md) | سناریوها، هشدار تداخل و APIهای `working-hours` و `time-off` |
 | کار روی جدول نوبت‌های روزانه صاحب‌کار یا لغو نوبت (`R4`) | [features/appointments.md](features/appointments.md) | سناریوهای مشاهده و فیلتر نوبت‌ها، قانون `R4` و خطاهای لغو |
 | شناخت ساختار بخش‌های کد، دیتابیس و نحوه ارتباط فرانت و بک‌اند | [architecture/overview.md](architecture/overview.md) | لایه‌های فعلی سامانه و چرخه درخواست از مرورگر تا SQLite |
 | بررسی فهرست مشکلات شناسایی‌شده و تصمیم مهاجرت به React.js | [LEVEL2_BACKLOG.md](LEVEL2_BACKLOG.md) | بک‌لاگ ۹ موردی بازبینی پروژه و دلایل انتخاب React.js برای سطح ۲ |

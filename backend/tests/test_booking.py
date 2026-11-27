@@ -2,7 +2,10 @@ from datetime import datetime, timedelta
 
 
 def future_date_str(days_ahead: int = 7) -> str:
-    return (datetime.now() + timedelta(days=days_ahead)).strftime("%Y-%m-%d")
+    dt = datetime.now() + timedelta(days=days_ahead)
+    if dt.weekday() == 4:  # جمعه پیش‌فرض تعطیل است
+        dt += timedelta(days=1)
+    return dt.strftime("%Y-%m-%d")
 
 
 def past_date_str(days_ago: int = 7) -> str:

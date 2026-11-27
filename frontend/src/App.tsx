@@ -6,6 +6,7 @@ import { ProtectedRoute } from './features/auth/ProtectedRoute';
 import { BookingPage } from './features/booking/BookingPage';
 import { AdminServicesPage } from './features/services/AdminServicesPage';
 import { ServicesPage } from './features/services/ServicesPage';
+import { AdminWorkingHoursPage } from './features/working-hours/AdminWorkingHoursPage';
 import { ErrorBoundary } from './ui';
 
 export default function App() {
@@ -24,6 +25,7 @@ export default function App() {
                             <Route path="/admin" element={<Navigate to="/admin/appointments" replace />} />
                             <Route path="/admin/appointments" element={<AppointmentsPage />} />
                             <Route path="/admin/services" element={<AdminServicesPage />} />
+                            <Route path="/admin/working-hours" element={<AdminWorkingHoursPage />} />
                             <Route path="/appointments" element={<Navigate to="/admin/appointments" replace />} />
                             <Route path="/appointments.html" element={<Navigate to="/admin/appointments" replace />} />
                         </Route>

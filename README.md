@@ -106,6 +106,7 @@ npm.cmd run dev
 - **ورود مدیر:** [http://127.0.0.1:3000/admin/login](http://127.0.0.1:3000/admin/login)
 - **پنل مدیریت نوبت‌های صاحب‌کار (نیازمند ورود):** [http://127.0.0.1:3000/admin/appointments](http://127.0.0.1:3000/admin/appointments)
 - **پنل مدیریت خدمات صاحب‌کار (نیازمند ورود):** [http://127.0.0.1:3000/admin/services](http://127.0.0.1:3000/admin/services)
+- **پنل ساعت کاری، تعطیلی و مرخصی (نیازمند ورود):** [http://127.0.0.1:3000/admin/working-hours](http://127.0.0.1:3000/admin/working-hours)
 
 برای بررسی تایپ‌ها و ساخت نسخه نهایی (Production Build) فرانت‌اند:
 ```powershell
@@ -128,6 +129,8 @@ npm.cmd --prefix frontend run build
 | `POST` | `/api/appointments` | ثبت نوبت جدید با اعتبارسنجی مدل Pydantic و قوانین R1 تا R3 |
 | `GET` | `/api/appointments?date=YYYY-MM-DD` | دریافت لیست نوبت‌های یک روز مشخص (نیازمند توکن مدیر) |
 | `POST / PUT` | `/api/appointments/<id>/cancel` | لغو نوبت و آزادسازی بازه زمانی طبق قانون R4 (نیازمند توکن مدیر) |
+| `GET / PUT` | `/api/admin/working-hours` | دریافت و ویرایش ساعات کاری ۷ روز هفته (نیازمند توکن مدیر) |
+| `GET / POST / DELETE` | `/api/admin/time-off` | مدیریت تعطیلات تاریخ خاص و مرخصی‌های ساعتی (نیازمند توکن مدیر) |
 | `GET` | `/docs` | پنل تعاملی Swagger UI برای تست مستقیم APIها |
 
 ---

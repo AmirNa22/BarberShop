@@ -67,6 +67,25 @@ def seed_initial_admin(conn: sqlite3.Connection) -> None:
     logger.info("حساب اولیه مدیر از روی تنظیمات .env در دیتابیس ایجاد شد.")
 
 
+def seed_default_working_hours(conn: sqlite3.Connection) -> None:
+    """مقداردهی پیش‌فرض ساعات کاری: شنبه تا پنج‌شنبه ۱۰ تا ۲۰ و جمعه تعطیل"""
+    cursor = conn.cursor()
+    cursor.execute("SELECT COUNT(*) FROM working_hours")
+    if cursor.fetchone()[0] > 0:
+        return
+
+    default_days = [
+        (day, "10:00", "20:00", 1 if day == 6 else 0)
+        for day in range(7)
+    ]
+    cursor.executemany(
+        "INSERT INTO working_hours (day_of_week, start_time, end_time, is_closed) VALUES (?, ?, ?, ?)",
+        default_days,
+    )
+    conn.commit()
+    logger.info("برنامه پیش‌فرض ساعات کاری (شنبه تا پنج‌شنبه ۱۰-۲۰، جمعه تعطیل) ثبت شد.")
+
+
 def init_db():
     """ساخت جداول پایه، اجرای migrationها و مقداردهی اولیه داده‌ها"""
     conn = get_db_connection()
@@ -116,9 +135,10 @@ def init_db():
             )
             conn.commit()
 
-        # اجرای migrationهای ساختار جدید (از جمله admin_users)
+        # اجرای migrationهای ساختار جدید
         run_migrations(conn)
         seed_initial_admin(conn)
+        seed_default_working_hours(conn)
     finally:
         conn.close()
 

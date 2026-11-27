@@ -1,0 +1,363 @@
+import logging
+from datetime import datetime
+from schemas.working_hours import TimeOffCreateRequest, WorkingHoursUpdateRequest
+from services import ServiceError, open_db_connection
+
+logger = logging.getLogger("barbershop.working_hours")
+
+PERSIAN_DAY_NAMES = [
+    "شنبه",
+    "یکشنبه",
+    "دوشنبه",
+    "سه‌شنبه",
+    "چهارشنبه",
+    "پنج‌شنبه",
+    "جمعه",
+]
+
+SLOT_MINUTES = 30
+
+
+def get_persian_day_of_week(date_str: str) -> int:
+    """تبدیل تاریخ YYYY-MM-DD به شماره روز هفته ایرانی (۰=شنبه تا ۶=جمعه)"""
+    dt = datetime.strptime(date_str, "%Y-%m-%d")
+    return (dt.weekday() + 2) % 7
+
+
+def time_to_minutes(time_str: str) -> int:
+    hours, minutes = map(int, time_str.split(":"))
+    return hours * 60 + minutes
+
+
+def minutes_to_time(total_minutes: int) -> str:
+    return f"{total_minutes // 60:02d}:{total_minutes % 60:02d}"
+
+
+def generate_slots_for_window(start_time: str, end_time: str) -> list[str]:
+    """تولید تمام اسلات‌های ۳۰ دقیقه‌ای که به‌طور کامل داخل [start_time, end_time] جا می‌شوند"""
+    start_mins = time_to_minutes(start_time)
+    end_mins = time_to_minutes(end_time)
+    slots: list[str] = []
+    # تراز کردن شروع روی مضرب ۳۰ دقیقه در صورت نیاز
+    cur = start_mins
+    while cur + SLOT_MINUTES <= end_mins:
+        slots.append(minutes_to_time(cur))
+        cur += SLOT_MINUTES
+    return slots
+
+
+def intervals_overlap(a_start: int, a_end: int, b_start: int, b_end: int) -> bool:
+    return a_start < b_end and a_end > b_start
+
+
+def get_date_schedule(conn, date_str: str) -> dict:
+    """محاسبه وضعیت باز/تعطیل، ساعت کاری، اسلات‌ها و بازه‌های مرخصی برای یک تاریخ مشخص"""
+    day_index = get_persian_day_of_week(date_str)
+    day_name = PERSIAN_DAY_NAMES[day_index]
+
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT day_of_week, start_time, end_time, is_closed FROM working_hours WHERE day_of_week = ?",
+        (day_index,),
+    )
+    wh_row = cursor.fetchone()
+
+    if not wh_row:
+        start_time, end_time, weekday_closed = "10:00", "20:00", (day_index == 6)
+    else:
+        start_time = wh_row["start_time"]
+        end_time = wh_row["end_time"]
+        weekday_closed = bool(wh_row["is_closed"])
+
+    cursor.execute(
+        "SELECT id, is_full_day, start_time, end_time, reason FROM time_off WHERE date = ? ORDER BY id ASC",
+        (date_str,),
+    )
+    time_off_rows = cursor.fetchall()
+
+    full_day_off = next((r for r in time_off_rows if r["is_full_day"]), None)
+    if weekday_closed:
+        return {
+            "day_of_week": day_index,
+            "day_name": day_name,
+            "is_closed": True,
+            "closure_reason": f"روزهای {day_name} تعطیل است.",
+            "day_slots": [],
+            "blocked_by_leave": set(),
+        }
+
+    if full_day_off:
+        reason_suffix = f" ({full_day_off['reason']})" if full_day_off["reason"] else ""
+        return {
+            "day_of_week": day_index,
+            "day_name": day_name,
+            "is_closed": True,
+            "closure_reason": f"این تاریخ تعطیل اعلام شده است{reason_suffix}.",
+            "day_slots": [],
+            "blocked_by_leave": set(),
+        }
+
+    day_slots = generate_slots_for_window(start_time, end_time)
+    leave_ranges = [
+        (time_to_minutes(r["start_time"]), time_to_minutes(r["end_time"]))
+        for r in time_off_rows
+        if not r["is_full_day"] and r["start_time"] and r["end_time"]
+    ]
+
+    blocked_by_leave: set[str] = set()
+    for slot in day_slots:
+        s_start = time_to_minutes(slot)
+        s_end = s_start + SLOT_MINUTES
+        if any(intervals_overlap(s_start, s_end, l_start, l_end) for l_start, l_end in leave_ranges):
+            blocked_by_leave.add(slot)
+
+    return {
+        "day_of_week": day_index,
+        "day_name": day_name,
+        "is_closed": False,
+        "closure_reason": None,
+        "day_slots": day_slots,
+        "blocked_by_leave": blocked_by_leave,
+    }
+
+
+def validate_slot_for_booking(conn, date_str: str, time_str: str) -> None:
+    """اعتبارسنجی قانون R6 و R7 پیش از ثبت نوبت در یک تاریخ و ساعت"""
+    schedule = get_date_schedule(conn, date_str)
+    if schedule["is_closed"]:
+        raise ServiceError(schedule["closure_reason"], status_code=400, field="time")
+
+    if time_str in schedule["blocked_by_leave"]:
+        raise ServiceError(
+            "این ساعت در بازه مرخصی آرایشگر قرار دارد و امکان رزرو آن وجود ندارد.",
+            status_code=400,
+            field="time",
+        )
+
+    if time_str not in schedule["day_slots"]:
+        raise ServiceError(
+            "ساعت انتخابی خارج از ساعات کاری این روز است.",
+            status_code=400,
+            field="time",
+        )
+
+
+def _format_affected(rows) -> list[dict]:
+    return [
+        {
+            "id": r["id"],
+            "name": r["name"],
+            "date": r["date"],
+            "time": r["time"],
+            "service_name": r["service_name"],
+        }
+        for r in rows
+    ]
+
+
+def _build_conflict_warning(affected: list[dict]) -> str | None:
+    if not affected:
+        return None
+    return (
+        f"هشدار: {len(affected)} نوبت فعال از قبل در این بازه ثبت شده است. "
+        "هیچ نوبتی به‌صورت خودکار لغو نشد؛ در صورت نیاز از بخش مدیریت نوبت‌ها با مشتریان هماهنگ و لغو کنید."
+    )
+
+
+def list_working_hours() -> list[dict]:
+    """دریافت برنامه ساعات کاری ۷ روز هفته به ترتیب از شنبه تا جمعه"""
+    conn = open_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT day_of_week, start_time, end_time, is_closed FROM working_hours ORDER BY day_of_week ASC"
+        )
+        rows = cursor.fetchall()
+        return [
+            {
+                "day_of_week": r["day_of_week"],
+                "day_name": PERSIAN_DAY_NAMES[r["day_of_week"]],
+                "start_time": r["start_time"],
+                "end_time": r["end_time"],
+                "is_closed": bool(r["is_closed"]),
+            }
+            for r in rows
+        ]
+    finally:
+        conn.close()
+
+
+def update_working_hours(payload: WorkingHoursUpdateRequest) -> dict:
+    """به‌روزرسانی برنامه هفتگی و هشدار در صورت تداخل با نوبت‌های فعال آینده (بدون لغو خودکار)"""
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    affected_rows = []
+
+    conn = open_db_connection()
+    try:
+        cursor = conn.cursor()
+        for day in payload.days:
+            cursor.execute(
+                """
+                INSERT INTO working_hours (day_of_week, start_time, end_time, is_closed)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(day_of_week) DO UPDATE SET
+                    start_time = excluded.start_time,
+                    end_time = excluded.end_time,
+                    is_closed = excluded.is_closed
+                """,
+                (day.day_of_week, day.start_time, day.end_time, 1 if day.is_closed else 0),
+            )
+        conn.commit()
+
+        # بررسی نوبت‌های فعال آینده روی روزهای تغییریافته
+        updated_by_day = {d.day_of_week: d for d in payload.days}
+        cursor.execute(
+            "SELECT id, name, date, time, service_name FROM appointments WHERE status = 'active' AND date >= ? ORDER BY date ASC, time ASC",
+            (today_str,),
+        )
+        for apt in cursor.fetchall():
+            apt_day = get_persian_day_of_week(apt["date"])
+            if apt_day not in updated_by_day:
+                continue
+            rule = updated_by_day[apt_day]
+            if rule.is_closed:
+                affected_rows.append(apt)
+            else:
+                valid_slots = set(generate_slots_for_window(rule.start_time, rule.end_time))
+                if apt["time"] not in valid_slots:
+                    affected_rows.append(apt)
+    finally:
+        conn.close()
+
+    affected = _format_affected(affected_rows)
+    logger.info("ساعات کاری هفتگی به‌روزرسانی شد | affected_appointments=%s", len(affected))
+    return {
+        "status": "success",
+        "message": "برنامه ساعات کاری با موفقیت ذخیره شد.",
+        "days": list_working_hours(),
+        "affected_appointments_count": len(affected),
+        "affected_appointments": affected,
+        "warning": _build_conflict_warning(affected),
+    }
+
+
+def list_time_off() -> list[dict]:
+    """دریافت لیست تعطیلات و مرخصی‌های ساعتی ثبت‌شده"""
+    conn = open_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT id, date, is_full_day, start_time, end_time, reason, created_at FROM time_off ORDER BY date ASC, id ASC"
+        )
+        return [
+            {
+                "id": r["id"],
+                "date": r["date"],
+                "day_name": PERSIAN_DAY_NAMES[get_persian_day_of_week(r["date"])],
+                "is_full_day": bool(r["is_full_day"]),
+                "start_time": r["start_time"],
+                "end_time": r["end_time"],
+                "reason": r["reason"],
+                "created_at": r["created_at"],
+            }
+            for r in cursor.fetchall()
+        ]
+    finally:
+        conn.close()
+
+
+def create_time_off(payload: TimeOffCreateRequest) -> dict:
+    """ثبت تعطیلی کل روز یا مرخصی چندساعته و هشدار در صورت وجود نوبت قبلی بدون لغو خودکار"""
+    conn = open_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            INSERT INTO time_off (date, is_full_day, start_time, end_time, reason)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                payload.date,
+                1 if payload.is_full_day else 0,
+                payload.start_time,
+                payload.end_time,
+                payload.reason,
+            ),
+        )
+        conn.commit()
+        new_id = cursor.lastrowid
+
+        cursor.execute(
+            "SELECT id, name, date, time, service_name FROM appointments WHERE status = 'active' AND date = ? ORDER BY time ASC",
+            (payload.date,),
+        )
+        day_apts = cursor.fetchall()
+
+        if payload.is_full_day:
+            affected_rows = day_apts
+        else:
+            l_start = time_to_minutes(payload.start_time)
+            l_end = time_to_minutes(payload.end_time)
+            affected_rows = [
+                apt
+                for apt in day_apts
+                if intervals_overlap(
+                    time_to_minutes(apt["time"]),
+                    time_to_minutes(apt["time"]) + SLOT_MINUTES,
+                    l_start,
+                    l_end,
+                )
+            ]
+
+        cursor.execute(
+            "SELECT id, date, is_full_day, start_time, end_time, reason, created_at FROM time_off WHERE id = ?",
+            (new_id,),
+        )
+        row = cursor.fetchone()
+        created = {
+            "id": row["id"],
+            "date": row["date"],
+            "day_name": PERSIAN_DAY_NAMES[get_persian_day_of_week(row["date"])],
+            "is_full_day": bool(row["is_full_day"]),
+            "start_time": row["start_time"],
+            "end_time": row["end_time"],
+            "reason": row["reason"],
+            "created_at": row["created_at"],
+        }
+    finally:
+        conn.close()
+
+    affected = _format_affected(affected_rows)
+    logger.info(
+        "تعطیلی/مرخصی ثبت شد | id=%s date=%s full_day=%s affected=%s",
+        new_id,
+        payload.date,
+        payload.is_full_day,
+        len(affected),
+    )
+    return {
+        "status": "success",
+        "message": "تعطیلی یا مرخصی با موفقیت ثبت شد.",
+        "time_off": created,
+        "affected_appointments_count": len(affected),
+        "affected_appointments": affected,
+        "warning": _build_conflict_warning(affected),
+    }
+
+
+def delete_time_off(time_off_id: int) -> dict:
+    """حذف یک تعطیلی یا مرخصی ثبت‌شده"""
+    conn = open_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, date FROM time_off WHERE id = ?", (time_off_id,))
+        row = cursor.fetchone()
+        if not row:
+            raise ServiceError("رکورد تعطیلی یا مرخصی مورد نظر یافت نشد.", status_code=404)
+        cursor.execute("DELETE FROM time_off WHERE id = ?", (time_off_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+    logger.info("تعطیلی/مرخصی حذف شد | id=%s date=%s", time_off_id, row["date"])
+    return {"status": "success", "message": "تعطیلی یا مرخصی با موفقیت حذف شد.", "id": time_off_id}

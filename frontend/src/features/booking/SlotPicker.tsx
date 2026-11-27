@@ -6,11 +6,18 @@ import type { SlotInfo } from './types';
 interface SlotPickerProps {
     status: SlotsStatus;
     slots: SlotInfo[];
+    closureReason?: string | null;
     selectedTime: string;
     onSelect: (time: string) => void;
 }
 
-export function SlotPicker({ status, slots, selectedTime, onSelect }: SlotPickerProps) {
+export function SlotPicker({
+    status,
+    slots,
+    closureReason,
+    selectedTime,
+    onSelect,
+}: SlotPickerProps) {
     return (
         <div id="slots-container" className="slots-grid">
             {status === 'no-date' && (
@@ -19,6 +26,12 @@ export function SlotPicker({ status, slots, selectedTime, onSelect }: SlotPicker
 
             {status === 'loading' && (
                 <div className="slots-loading">در حال بررسی ساعت‌های آزاد...</div>
+            )}
+
+            {status === 'closed' && (
+                <div className="slots-empty-notice">
+                    🚫 {closureReason || 'این روز تعطیل است.'} لطفاً تاریخ دیگری را انتخاب فرمایید.
+                </div>
             )}
 
             {status === 'full' && (

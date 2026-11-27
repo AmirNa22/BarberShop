@@ -1,7 +1,8 @@
 import logging
 from datetime import datetime
-from schemas.appointments import AppointmentCreate, VALID_SLOTS, parse_iso_date
+from schemas.appointments import AppointmentCreate, parse_iso_date
 from services import ServiceError, open_db_connection
+from services.working_hours_service import get_date_schedule, validate_slot_for_booking
 
 logger = logging.getLogger("barbershop.booking")
 
@@ -18,11 +19,20 @@ def validate_query_date(date: str) -> str:
 
 
 def get_slots_availability(date: str) -> dict:
-    """محاسبه وضعیت آزاد/پر بودن بازه‌های زمانی ۳۰ دقیقه‌ای (قوانین R1 و R2)"""
+    """محاسبه پویا اسلات‌های آزاد بر اساس ساعات کاری هفته، تعطیلات، مرخصی و نوبت‌های فعال"""
     date_str = validate_query_date(date)
 
     conn = open_db_connection()
     try:
+        schedule = get_date_schedule(conn, date_str)
+        if schedule["is_closed"]:
+            return {
+                "date": date_str,
+                "is_closed": True,
+                "closure_reason": schedule["closure_reason"],
+                "slots": [],
+            }
+
         cursor = conn.cursor()
         cursor.execute(
             "SELECT time FROM appointments WHERE date = ? AND status = 'active'",
@@ -35,15 +45,20 @@ def get_slots_availability(date: str) -> dict:
     slots = [
         {
             "time": slot,
-            "available": slot not in booked_times,
+            "available": (slot not in booked_times) and (slot not in schedule["blocked_by_leave"]),
         }
-        for slot in VALID_SLOTS
+        for slot in schedule["day_slots"]
     ]
-    return {"date": date_str, "slots": slots}
+    return {
+        "date": date_str,
+        "is_closed": False,
+        "closure_reason": None,
+        "slots": slots,
+    }
 
 
 def create_new_appointment(payload: AppointmentCreate) -> dict:
-    """اعتبارسنجی قوانین کسب‌وکار R1 تا R3 و ثبت نوبت جدید در دیتابیس"""
+    """اعتبارسنجی قوانین کسب‌وکار (از جمله ساعات کاری، تعطیلی و مرخصی R7) و ثبت نوبت"""
     try:
         appointment_datetime = datetime.strptime(f"{payload.date} {payload.time}", "%Y-%m-%d %H:%M")
     except ValueError:
@@ -55,6 +70,9 @@ def create_new_appointment(payload: AppointmentCreate) -> dict:
 
     conn = open_db_connection()
     try:
+        # بررسی ساعات کاری روز، تعطیلات و مرخصی‌های ساعتی (قوانین R6 و R7)
+        validate_slot_for_booking(conn, payload.date, payload.time)
+
         cursor = conn.cursor()
 
         # بررسی وجود واقعی و فعال بودن خدمت در پایگاه‌داده

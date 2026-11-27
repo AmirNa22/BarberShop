@@ -58,7 +58,7 @@ export function BookingPage() {
     const serviceSelectRef = useRef<HTMLSelectElement>(null);
     const dateInputRef = useRef<HTMLInputElement>(null);
 
-    const { slots, status: slotsStatus } = useAvailableSlots(date, slotsRefreshKey);
+    const { slots, status: slotsStatus, closureReason } = useAvailableSlots(date, slotsRefreshKey);
 
     useEffect(() => {
         document.title = 'رزرو نوبت آنلاین | Amir Style Studio';
@@ -377,6 +377,7 @@ export function BookingPage() {
                                 <SlotPicker
                                     status={slotsStatus}
                                     slots={slots}
+                                    closureReason={closureReason}
                                     selectedTime={time}
                                     onSelect={handleSlotSelect}
                                 />

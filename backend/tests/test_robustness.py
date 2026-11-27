@@ -6,7 +6,10 @@ from logging_config import create_file_handler
 
 
 def future_date_str(days_ahead: int = 5) -> str:
-    return (datetime.now() + timedelta(days=days_ahead)).strftime("%Y-%m-%d")
+    dt = datetime.now() + timedelta(days=days_ahead)
+    if dt.weekday() == 4:  # جمعه پیش‌فرض تعطیل است
+        dt += timedelta(days=1)
+    return dt.strftime("%Y-%m-%d")
 
 
 def test_cors_allows_configured_frontend_origins(client):

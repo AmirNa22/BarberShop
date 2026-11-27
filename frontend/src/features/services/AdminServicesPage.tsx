@@ -277,6 +277,7 @@ export function AdminServicesPage() {
             navLinks={[
                 { to: '/', label: '← صفحه اصلی' },
                 { to: '/admin/appointments', label: '📋 مدیریت نوبت‌ها' },
+                { to: '/admin/working-hours', label: '⏰ ساعت کاری' },
                 { to: '/booking', label: '+ ثبت نوبت' },
             ]}
             onLogout={logout}

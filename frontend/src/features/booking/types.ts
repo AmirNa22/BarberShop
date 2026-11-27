@@ -5,6 +5,8 @@ export interface SlotInfo {
 
 export interface SlotsResponse {
     date: string;
+    is_closed?: boolean;
+    closure_reason?: string | null;
     slots: SlotInfo[];
 }
 
