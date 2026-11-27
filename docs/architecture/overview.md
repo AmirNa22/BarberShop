@@ -11,7 +11,7 @@
 ### ۱.۱. فرانت‌اند (`frontend/`)
 - ساخته‌شده با **React + Vite + TypeScript + Tailwind CSS** و مسیریابی با **React Router**.
 - ساختار پوشه‌ها بر پایه جداسازی اجزای عمومی و فیچرها طراحی شده است:
-  - `frontend/src/ui/`: اجزای عمومی و قابل استفاده مجدد شامل `Layout`، `Card`، `Button`، `AlertBox`، `FieldError`، `StateMessage`، `StatusBadge`، `StatusBar` و `ErrorBoundary` (صفحه خطای سراسری برای جلوگیری از سفید شدن صفحه در خطاهای غیرمنتظره).
+  - `frontend/src/ui/`: اجزای عمومی و قابل استفاده مجدد شامل `Layout`، `Card`، `Button`، `AlertBox`، `FieldError`، `StateMessage` (شامل ۴ حالت Loading Skeleton، خطا همراه با دکمه «دوباره تلاش کن»، خالی و کوتاه‌سازی متون بلند)، `StatusBadge`، `StatusBar` و `ErrorBoundary`.
   - `frontend/src/features/`: منطق و صفحات هر فیچر به صورت مستقل:
     - `services/`: صفحه اصلی خدمات فعال (`/`) و کارت‌های نمایش خدمات
     - `working-hours/`: تعاریف تایپ ساعات کاری و مرخصی برای تب ساعات کاری تنظیمات

@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
-    NETWORK_ERROR_MESSAGE,
     extractApiErrors,
-    isNetworkError,
     requestJson,
+    toFriendlyErrorMessage,
     type ApiErrorBody,
 } from '../../lib/api';
 import { formatPrice, normalizeDigits, toPersianDigits } from '../../lib/formatters';
@@ -53,12 +52,9 @@ export function ServicesSettingsPanel({ onAlert, onClearAlert }: ServicesSetting
             setServices(result.data);
             setViewState(result.data.length === 0 ? 'empty' : 'ready');
         } catch (err) {
-            const msg = isNetworkError(err)
-                ? NETWORK_ERROR_MESSAGE
-                : err instanceof Error
-                  ? err.message
-                  : 'خطا در دریافت خدمات';
-            setLoadErrorMsg(`⚠️ ${msg}`);
+            setLoadErrorMsg(
+                toFriendlyErrorMessage(err, 'دریافت فهرست خدمات انجام نشد. لطفاً دوباره تلاش کنید.')
+            );
             setViewState('error');
         }
     }, []);
@@ -177,10 +173,7 @@ export function ServicesSettingsPanel({ onAlert, onClearAlert }: ServicesSetting
             resetForm();
             await fetchServices();
         } catch (err) {
-            onAlert(
-                `⚠️ ${isNetworkError(err) ? NETWORK_ERROR_MESSAGE : 'خطای غیرمنتظره رخ داد.'}`,
-                'error'
-            );
+            onAlert(`⚠️ ${toFriendlyErrorMessage(err, 'ذخیره اطلاعات خدمت انجام نشد.')}`, 'error');
         } finally {
             setSubmitting(false);
         }
@@ -205,12 +198,7 @@ export function ServicesSettingsPanel({ onAlert, onClearAlert }: ServicesSetting
             onAlert(result.data?.message || 'وضعیت خدمت به‌روزرسانی شد.', 'success');
             await fetchServices();
         } catch (err) {
-            const msg = isNetworkError(err)
-                ? NETWORK_ERROR_MESSAGE
-                : err instanceof Error
-                  ? err.message
-                  : 'خطا در تغییر وضعیت';
-            onAlert(`⚠️ ${msg}`, 'error');
+            onAlert(`⚠️ ${toFriendlyErrorMessage(err, 'تغییر وضعیت خدمت انجام نشد.')}`, 'error');
         } finally {
             setBusyId(null);
         }
@@ -235,12 +223,7 @@ export function ServicesSettingsPanel({ onAlert, onClearAlert }: ServicesSetting
             onAlert(result.data?.message || 'خدمت با موفقیت حذف شد.', 'success');
             await fetchServices();
         } catch (err) {
-            const msg = isNetworkError(err)
-                ? NETWORK_ERROR_MESSAGE
-                : err instanceof Error
-                  ? err.message
-                  : 'خطا در حذف خدمت';
-            onAlert(`⚠️ ${msg}`, 'error');
+            onAlert(`⚠️ ${toFriendlyErrorMessage(err, 'حذف خدمت انجام نشد.')}`, 'error');
         } finally {
             setBusyId(null);
         }
@@ -350,14 +333,17 @@ export function ServicesSettingsPanel({ onAlert, onClearAlert }: ServicesSetting
 
             <section className="appointments-section">
                 {viewState === 'loading' && (
-                    <StateMessage state="loading" message="در حال دریافت فهرست خدمات..." />
+                    <StateMessage
+                        state="loading"
+                        skeletonVariant="rows"
+                        message="در حال دریافت فهرست خدمات..."
+                    />
                 )}
 
                 {viewState === 'error' && (
                     <StateMessage
                         state="error"
                         message={loadErrorMsg}
-                        retryLabel="تلاش مجدد"
                         onRetry={fetchServices}
                     />
                 )}
@@ -388,7 +374,9 @@ export function ServicesSettingsPanel({ onAlert, onClearAlert }: ServicesSetting
                                     return (
                                         <tr key={svc.id} style={{ opacity: svc.is_active ? 1 : 0.72 }}>
                                             <td>
-                                                <strong>{svc.name}</strong>
+                                                <strong className="cell-truncate" title={svc.name}>
+                                                    {svc.name}
+                                                </strong>
                                             </td>
                                             <td>{formatPrice(svc.price)}</td>
                                             <td>{toPersianDigits(svc.duration)} دقیقه</td>

@@ -7,14 +7,13 @@ import {
     type ReactNode,
 } from 'react';
 import {
-    NETWORK_ERROR_MESSAGE,
     clearAdminToken,
     extractApiErrors,
     getAdminToken,
-    isNetworkError,
     requestJson,
     setAdminToken,
     setUnauthorizedHandler,
+    toFriendlyErrorMessage,
     type ApiErrorBody,
 } from '../../lib/api';
 import { normalizeDigits } from '../../lib/formatters';
@@ -108,10 +107,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setAdminToken(result.data.access_token);
             setAdmin(result.data.admin);
         } catch (err) {
-            if (isNetworkError(err)) {
-                throw new Error(NETWORK_ERROR_MESSAGE);
+            const existing = err as LoginError;
+            if (existing?.status) {
+                throw err;
             }
-            throw err;
+            throw new Error(toFriendlyErrorMessage(err, 'ورود به پنل مدیریت انجام نشد. لطفاً دوباره تلاش کنید.'));
         }
     }, []);
 

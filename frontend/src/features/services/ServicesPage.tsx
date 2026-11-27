@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { requestJson } from '../../lib/api';
+import { extractApiErrors, requestJson, toFriendlyErrorMessage, type ApiErrorBody } from '../../lib/api';
 import { Layout, StateMessage, StatusBar, type ServerConnectionState } from '../../ui';
 import { useSettings } from '../settings/SettingsContext';
 import { ServiceCard } from './ServiceCard';
@@ -13,7 +13,7 @@ export function ServicesPage() {
     const [services, setServices] = useState<ServiceItem[]>([]);
     const [servicesState, setServicesState] = useState<'loading' | 'error' | 'ready'>('loading');
     const [servicesErrorMsg, setServicesErrorMsg] = useState<string>(
-        '⚠️ خطا در دریافت خدمات از سرور. لطفاً از روشن بودن بک‌اند اطمینان حاصل کنید.'
+        'دریافت فهرست خدمات از سرور انجام نشد. لطفاً دوباره تلاش کنید.'
     );
 
     // شمارنده درخواست: پاسخ درخواست‌های قدیمی‌تر نادیده گرفته می‌شود
@@ -33,7 +33,7 @@ export function ServicesPage() {
         } catch {
             if (id !== statusRequestId.current) return;
             setServerStatus('error');
-            setStatusText('خطا در اتصال به سرور بک‌اند (پورت ۵۰۰۰)');
+            setStatusText('اتصال به سرور برقرار نیست');
         }
     }, []);
 
@@ -41,22 +41,31 @@ export function ServicesPage() {
         const id = ++servicesRequestId.current;
         setServicesState('loading');
         try {
-            const result = await requestJson<ServiceItem[]>('/api/services');
+            const result = await requestJson<ServiceItem[] | ApiErrorBody>('/api/services');
             if (id !== servicesRequestId.current) return;
             if (!result.ok || !Array.isArray(result.data)) {
                 if (result.status >= 500) {
-                    setServicesErrorMsg('⚠️ مشکل موقتی در سرور پیش آمده است. لطفاً کمی بعد دوباره تلاش کنید.');
+                    setServicesErrorMsg('مشکل موقتی در سرور پیش آمده است. لطفاً کمی بعد دوباره تلاش کنید.');
                 } else {
-                    setServicesErrorMsg('⚠️ خطا در دریافت خدمات از سرور. لطفاً از روشن بودن بک‌اند اطمینان حاصل کنید.');
+                    const parsed = extractApiErrors(
+                        !Array.isArray(result.data) ? result.data : null,
+                        'دریافت خدمات از سرور انجام نشد. لطفاً از روشن بودن سرور اطمینان حاصل کنید.'
+                    );
+                    setServicesErrorMsg(parsed.message);
                 }
                 setServicesState('error');
                 return;
             }
             setServices(result.data);
             setServicesState('ready');
-        } catch {
+        } catch (err) {
             if (id !== servicesRequestId.current) return;
-            setServicesErrorMsg('⚠️ خطا در دریافت خدمات از سرور. لطفاً از روشن بودن بک‌اند اطمینان حاصل کنید.');
+            setServicesErrorMsg(
+                toFriendlyErrorMessage(
+                    err,
+                    'دریافت خدمات از سرور انجام نشد. لطفاً از روشن بودن سرور اطمینان حاصل کنید.'
+                )
+            );
             setServicesState('error');
         }
     }, []);
@@ -86,7 +95,8 @@ export function ServicesPage() {
                     <StateMessage
                         id="services-loading"
                         state="loading"
-                        message="در حال بارگذاری خدمات از سرور..."
+                        skeletonVariant="cards"
+                        message="در حال بارگذاری خدمات..."
                     />
                 )}
 
@@ -95,7 +105,6 @@ export function ServicesPage() {
                         id="services-error"
                         state="error"
                         message={servicesErrorMsg}
-                        retryLabel="تلاش مجدد"
                         onRetry={handleRetry}
                     />
                 )}
@@ -104,7 +113,8 @@ export function ServicesPage() {
                     <StateMessage
                         id="services-empty"
                         state="empty"
-                        message="در حال حاضر خدمتی برای نمایش فعال نیست."
+                        emptyIcon="✂️"
+                        message="در حال حاضر هیچ خدمتی ثبت یا فعال نشده است."
                     />
                 )}
 

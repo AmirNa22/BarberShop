@@ -78,6 +78,10 @@ function cleanValidationMessage(msg: string): string {
     return msg.startsWith('Value error, ') ? msg.replace('Value error, ', '') : msg;
 }
 
+function hasPersianText(text: string): boolean {
+    return /[\u0600-\u06FF]/.test(text);
+}
+
 /**
  * استخراج پیام خطای خوانا و نقشه خطاهای هر فیلد از پاسخ‌های 400، 401 و 422
  */
@@ -90,7 +94,8 @@ export function extractApiErrors(
     if (data?.errors && typeof data.errors === 'object') {
         for (const [field, msg] of Object.entries(data.errors)) {
             if (typeof msg === 'string' && msg.trim()) {
-                fieldErrors[field] = cleanValidationMessage(msg);
+                const cleaned = cleanValidationMessage(msg);
+                fieldErrors[field] = hasPersianText(cleaned) ? cleaned : 'مقدار واردشده معتبر نیست.';
             }
         }
     }
@@ -101,7 +106,7 @@ export function extractApiErrors(
             const field = loc && loc.length > 0 ? String(loc[loc.length - 1]) : '';
             const rawMsg = item.msg ? cleanValidationMessage(item.msg) : '';
             if (field && rawMsg && !fieldErrors[field]) {
-                fieldErrors[field] = rawMsg;
+                fieldErrors[field] = hasPersianText(rawMsg) ? rawMsg : 'مقدار واردشده معتبر نیست.';
             }
         }
     }
@@ -111,7 +116,7 @@ export function extractApiErrors(
     if (!message && typeof data?.detail === 'string') {
         message = data.detail;
     }
-    if (!message) {
+    if (!message || !hasPersianText(message)) {
         message = firstFieldMessage || fallbackMessage;
     }
 
@@ -182,4 +187,18 @@ export function isNetworkError(err: unknown): boolean {
         msg.includes('Failed') ||
         msg.includes('Network')
     );
+}
+
+/** تبدیل هر خطا (شبکه، تایم‌اوت، پیام انگلیسی خام) به پیام فارسی قابل فهم */
+export function toFriendlyErrorMessage(
+    err: unknown,
+    fallbackMessage = 'مشکلی در دریافت اطلاعات پیش آمد. لطفاً دوباره تلاش کنید.'
+): string {
+    if (isNetworkError(err)) {
+        return NETWORK_ERROR_MESSAGE;
+    }
+    if (err instanceof Error && err.message && hasPersianText(err.message)) {
+        return err.message;
+    }
+    return fallbackMessage;
 }

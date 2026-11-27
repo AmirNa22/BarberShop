@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { requestJson } from '../../lib/api';
+import { extractApiErrors, requestJson, toFriendlyErrorMessage, type ApiErrorBody } from '../../lib/api';
 import type { SlotInfo, SlotsResponse, WorkingHoursRange } from './types';
 
 export type SlotsStatus =
@@ -57,12 +57,13 @@ export function useAvailableSlots(
                     date,
                     service_ids: serviceIdsKey,
                 });
-                const result = await requestJson<SlotsResponse & { message?: string }>(
+                const result = await requestJson<SlotsResponse & ApiErrorBody>(
                     `/api/available-slots?${params.toString()}`
                 );
                 if (cancelled) return;
                 if (!result.ok || !result.data) {
-                    throw new Error(result.data?.message || 'خطا در دریافت وضعیت ساعت‌های آزاد');
+                    const parsed = extractApiErrors(result.data, 'دریافت ساعت‌های آزاد انجام نشد. لطفاً دوباره تلاش کنید.');
+                    throw new Error(parsed.message);
                 }
 
                 setWorkingHours(result.data.working_hours ?? null);
@@ -83,9 +84,7 @@ export function useAvailableSlots(
                 setClosureReason(null);
                 setWorkingHours(null);
                 setErrorMessage(
-                    err instanceof Error && err.message
-                        ? err.message
-                        : 'خطا در برقراری ارتباط با سرور برای دریافت ساعت‌های آزاد.'
+                    toFriendlyErrorMessage(err, 'دریافت ساعت‌های آزاد از سرور انجام نشد. لطفاً دوباره تلاش کنید.')
                 );
                 setStatus('error');
             }

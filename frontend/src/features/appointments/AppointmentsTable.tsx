@@ -47,12 +47,18 @@ export function AppointmentsTable({
                                     </span>
                                 </td>
                                 <td className="customer-name-cell">
-                                    <strong>{apt.name}</strong>
+                                    <strong className="cell-truncate" title={apt.name}>
+                                        {apt.name}
+                                    </strong>
                                 </td>
                                 <td>
                                     <span dir="ltr">{apt.phone}</span>
                                 </td>
-                                <td>{apt.service_name}</td>
+                                <td>
+                                    <span className="cell-truncate" title={apt.service_name}>
+                                        {apt.service_name}
+                                    </span>
+                                </td>
                                 <td>
                                     <div className="text-xs text-[#475569]">
                                         {apt.duration ? `${toPersianDigits(apt.duration)} دقیقه` : '۳۰ دقیقه'}

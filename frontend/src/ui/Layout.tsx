@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useSettings } from '../features/settings/SettingsContext';
 
@@ -62,30 +62,23 @@ export function Layout({
                     </div>
                 ) : (
                     navLinks && navLinks.length > 0 && (
-                        <div className="header-nav" style={{ flexWrap: 'wrap' }}>
-                            {navLinks.map((item, idx) => (
-                                <Fragment key={item.to}>
-                                    {idx > 0 && <span className="nav-divider">|</span>}
-                                    <Link to={item.to} className="nav-link">
-                                        {item.label}
-                                    </Link>
-                                </Fragment>
+                        <nav className="header-nav" aria-label="منوی صفحه">
+                            {navLinks.map((item) => (
+                                <Link key={item.to} to={item.to} className="nav-link">
+                                    {item.label}
+                                </Link>
                             ))}
                             {onLogout && (
-                                <>
-                                    <span className="nav-divider">|</span>
-                                    <button
-                                        type="button"
-                                        id="logout-btn"
-                                        className="nav-link"
-                                        style={{ cursor: 'pointer', background: 'rgba(255, 107, 91, 0.2)', border: 'none' }}
-                                        onClick={onLogout}
-                                    >
-                                        🚪 خروج از پنل
-                                    </button>
-                                </>
+                                <button
+                                    type="button"
+                                    id="logout-btn"
+                                    className="nav-link nav-link-logout"
+                                    onClick={onLogout}
+                                >
+                                    🚪 خروج از پنل
+                                </button>
                             )}
-                        </div>
+                        </nav>
                     )
                 )}
             </header>

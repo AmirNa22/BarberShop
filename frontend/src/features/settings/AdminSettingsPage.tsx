@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-    NETWORK_ERROR_MESSAGE,
     extractApiErrors,
-    isNetworkError,
     requestJson,
+    toFriendlyErrorMessage,
     type ApiErrorBody,
 } from '../../lib/api';
 import { normalizeDigits } from '../../lib/formatters';
@@ -95,7 +94,7 @@ export function AdminSettingsPage() {
             setDeadlineHours(String(res.data.cancellation_deadline_hours));
         } catch (err) {
             setLoadError(
-                `⚠️ ${isNetworkError(err) ? NETWORK_ERROR_MESSAGE : err instanceof Error ? err.message : 'خطا در بارگذاری تنظیمات'}`
+                toFriendlyErrorMessage(err, 'دریافت تنظیمات از سرور انجام نشد. لطفاً دوباره تلاش کنید.')
             );
         } finally {
             setLoadingGeneral(false);
@@ -165,7 +164,7 @@ export function AdminSettingsPage() {
             showAlert(`✅ ${result.data.message || 'تنظیمات عمومی با موفقیت ذخیره شد.'}`, 'success');
         } catch (err) {
             showAlert(
-                `⚠️ ${isNetworkError(err) ? NETWORK_ERROR_MESSAGE : 'خطا در ذخیره تنظیمات عمومی'}`,
+                `⚠️ ${toFriendlyErrorMessage(err, 'ذخیره تنظیمات عمومی انجام نشد. لطفاً دوباره تلاش کنید.')}`,
                 'error'
             );
         } finally {
@@ -234,7 +233,7 @@ export function AdminSettingsPage() {
             showAlert(`✅ ${result.data.message || 'مشخصات حساب مدیر با موفقیت به‌روزرسانی شد.'}`, 'success');
         } catch (err) {
             showAlert(
-                `⚠️ ${isNetworkError(err) ? NETWORK_ERROR_MESSAGE : 'خطا در تغییر مشخصات حساب مدیر'}`,
+                `⚠️ ${toFriendlyErrorMessage(err, 'تغییر مشخصات حساب مدیر انجام نشد. لطفاً دوباره تلاش کنید.')}`,
                 'error'
             );
         } finally {
@@ -274,7 +273,12 @@ export function AdminSettingsPage() {
                 <>
                     {loadingGeneral && (
                         <Card variant="form" as="section">
-                            <StateMessage id="settings-loading" state="loading" message="در حال بارگذاری تنظیمات..." />
+                            <StateMessage
+                                id="settings-loading"
+                                state="loading"
+                                skeletonVariant="form"
+                                message="در حال بارگذاری تنظیمات..."
+                            />
                         </Card>
                     )}
 
@@ -284,7 +288,6 @@ export function AdminSettingsPage() {
                                 id="settings-error"
                                 state="error"
                                 message={loadError}
-                                retryLabel="تلاش مجدد"
                                 onRetry={fetchGeneralSettings}
                             />
                         </Card>

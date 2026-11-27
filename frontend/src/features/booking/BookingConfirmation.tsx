@@ -42,7 +42,9 @@ export function BookingConfirmation({ appointment, onBookAnother }: BookingConfi
                 </div>
                 <div className="summary-item">
                     <span className="summary-label">نام مشتری:</span>
-                    <span id="summary-name" className="summary-value">{appointment.name}</span>
+                    <span id="summary-name" className="summary-value" title={appointment.name}>
+                        {appointment.name}
+                    </span>
                 </div>
                 <div className="summary-item">
                     <span className="summary-label">شماره موبایل:</span>
@@ -52,7 +54,7 @@ export function BookingConfirmation({ appointment, onBookAnother }: BookingConfi
                 </div>
                 <div className="summary-item">
                     <span className="summary-label">خدمات انتخاب‌شده:</span>
-                    <span id="summary-service" className="summary-value">
+                    <span id="summary-service" className="summary-value" title={appointment.service_name}>
                         {appointment.service_name}
                     </span>
                 </div>

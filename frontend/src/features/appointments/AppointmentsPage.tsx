@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-    NETWORK_ERROR_MESSAGE,
-    isNetworkError,
+    extractApiErrors,
     requestJson,
+    toFriendlyErrorMessage,
+    type ApiErrorBody,
 } from '../../lib/api';
 import { getTodayDateString, toPersianDigits } from '../../lib/formatters';
 import { AlertBox, Button, Card, Layout, StateMessage } from '../../ui';
@@ -64,23 +65,20 @@ export function AppointmentsPage() {
                 if (result.status >= 500) {
                     throw new Error('مشکل موقتی در سرور پیش آمده است. لطفاً کمی بعد دوباره تلاش کنید.');
                 }
-                const errMsg =
-                    !Array.isArray(result.data) && result.data?.message
-                        ? result.data.message
-                        : `خطای سرور (${result.status})`;
-                throw new Error(errMsg);
+                const parsed = extractApiErrors(
+                    !Array.isArray(result.data) ? (result.data as ApiErrorBody) : null,
+                    'دریافت فهرست نوبت‌ها از سرور انجام نشد.'
+                );
+                throw new Error(parsed.message);
             }
 
             setAppointments(result.data);
             setViewState(result.data.length === 0 ? 'empty' : 'ready');
         } catch (err) {
             if (reqId !== fetchRequestId.current) return;
-            let msg = err instanceof Error && err.message ? err.message : 'خطا در ارتباط با سرور';
-            if (isNetworkError(err)) {
-                msg =
-                    'خطا در برقراری ارتباط با سرور بک‌اند. لطفاً از روشن بودن سرور (پورت ۵۰۰۰) اطمینان حاصل نمایید.';
-            }
-            setErrorMessage(`⚠️ ${msg}`);
+            setErrorMessage(
+                toFriendlyErrorMessage(err, 'دریافت فهرست نوبت‌ها از سرور انجام نشد. لطفاً دوباره تلاش کنید.')
+            );
             setViewState('error');
         }
     }, []);
@@ -113,11 +111,7 @@ export function AppointmentsPage() {
             showAlert('✅ نوبت با موفقیت لغو شد و بازه زمانی آزاد گردید.', 'success');
             await fetchAppointments(selectedDate);
         } catch (err) {
-            let msg = err instanceof Error && err.message ? err.message : 'خطا در انجام عملیات لغو';
-            if (isNetworkError(err)) {
-                msg = NETWORK_ERROR_MESSAGE;
-            }
-            showAlert(`⚠️ ${msg}`, 'error');
+            showAlert(`⚠️ ${toFriendlyErrorMessage(err, 'خطا در لغو نوبت رخ داد. لطفاً دوباره تلاش کنید.')}`, 'error');
         } finally {
             setCancellingId(null);
         }
@@ -187,7 +181,8 @@ export function AppointmentsPage() {
                     <StateMessage
                         id="loading-state"
                         state="loading"
-                        message="در حال دریافت فهرست نوبت‌ها از سرور..."
+                        skeletonVariant="rows"
+                        message="در حال دریافت فهرست نوبت‌ها..."
                     />
                 )}
 
@@ -196,7 +191,6 @@ export function AppointmentsPage() {
                         id="error-state"
                         state="error"
                         message={errorMessage}
-                        retryLabel="تلاش مجدد"
                         onRetry={() => fetchAppointments(selectedDate)}
                     />
                 )}
@@ -206,7 +200,11 @@ export function AppointmentsPage() {
                         id="empty-state"
                         state="empty"
                         emptyIcon="📭"
-                        message="هیچ نوبتی برای این تاریخ ثبت نشده است."
+                        message={
+                            selectedDate === getTodayDateString()
+                                ? 'امروز نوبتی ندارید.'
+                                : 'هیچ نوبتی برای این تاریخ ثبت نشده است.'
+                        }
                     />
                 )}
 

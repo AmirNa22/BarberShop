@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-    NETWORK_ERROR_MESSAGE,
     extractApiErrors,
-    isNetworkError,
     requestJson,
+    toFriendlyErrorMessage,
     type ApiErrorBody,
 } from '../../lib/api';
 import { formatPrice, normalizeDigits, toPersianDigits } from '../../lib/formatters';
-import { AlertBox, Button, Card, FieldError, Layout, StatusBadge } from '../../ui';
+import { AlertBox, Button, Card, FieldError, Layout, StateMessage, StatusBadge } from '../../ui';
 import { useSettings } from '../settings/SettingsContext';
 import type { TrackAppointmentResponse, TrackedAppointment } from './types';
 
 const IR_PHONE_REGEX = /^09\d{9}$/;
 const TRACKING_CODE_REGEX = /^\d{6}$/;
+
+type TrackViewState = 'idle' | 'loading' | 'error' | 'not-found' | 'ready';
 
 export function TrackAppointmentPage() {
     const { shopName, cancellationDeadlineHours } = useSettings();
@@ -26,7 +27,8 @@ export function TrackAppointmentPage() {
     const [phoneError, setPhoneError] = useState<string | undefined>();
     const [codeError, setCodeError] = useState<string | undefined>();
 
-    const [loading, setLoading] = useState(false);
+    const [viewState, setViewState] = useState<TrackViewState>('idle');
+    const [errorMessage, setErrorMessage] = useState<string>('');
     const [cancelling, setCancelling] = useState(false);
     const [confirmingCancel, setConfirmingCancel] = useState(false);
     const [alert, setAlert] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
@@ -57,7 +59,7 @@ export function TrackAppointmentPage() {
 
         if (hasClientError) return;
 
-        setLoading(true);
+        setViewState('loading');
         setAlert(null);
         setConfirmingCancel(false);
 
@@ -72,28 +74,34 @@ export function TrackAppointmentPage() {
 
             if (!result.ok || !result.data?.appointment) {
                 setAppointment(null);
-                const parsed = extractApiErrors(result.data, 'نوبتی با این مشخصات یافت نشد.');
+                const parsed = extractApiErrors(
+                    result.data,
+                    'دریافت اطلاعات نوبت از سرور انجام نشد. لطفاً دوباره تلاش کنید.'
+                );
                 if (parsed.fieldErrors.phone) setPhoneError(parsed.fieldErrors.phone);
                 if (parsed.fieldErrors.tracking_code) setCodeError(parsed.fieldErrors.tracking_code);
-                if (result.status !== 422 || Object.keys(parsed.fieldErrors).length === 0) {
-                    setAlert({ type: 'error', message: `⚠️ ${parsed.message}` });
+
+                if (result.status === 404) {
+                    setErrorMessage('نوبتی با این شماره موبایل و کد پیگیری پیدا نشد.');
+                    setViewState('not-found');
+                } else if (result.status === 422 && Object.keys(parsed.fieldErrors).length > 0) {
+                    setViewState('idle');
+                } else {
+                    setErrorMessage(parsed.message);
+                    setViewState('error');
                 }
                 return;
             }
 
             setAppointment(result.data.appointment);
+            setViewState('ready');
         } catch (err) {
             setAppointment(null);
-            setAlert({
-                type: 'error',
-                message: `⚠️ ${isNetworkError(err) ? NETWORK_ERROR_MESSAGE : 'خطا در پیگیری نوبت رخ داد.'}`,
-            });
-        } finally {
-            setLoading(false);
+            setErrorMessage(toFriendlyErrorMessage(err, 'برقراری ارتباط با سرور ناموفق بود. لطفاً دوباره تلاش کنید.'));
+            setViewState('error');
         }
     }, []);
 
-    // اگر موبایل و کد در لینک بود (مثلاً از کارت تأییدیه)، خودکار استعلام شود
     useEffect(() => {
         if (initialPhone && initialCode) {
             performLookup(initialPhone, initialCode);
@@ -124,7 +132,7 @@ export function TrackAppointmentPage() {
             );
 
             if (!result.ok || !result.data?.appointment) {
-                const parsed = extractApiErrors(result.data, 'امکان لغو نوبت وجود ندارد.');
+                const parsed = extractApiErrors(result.data, 'امکان لغو این نوبت وجود ندارد.');
                 setAlert({ type: 'error', message: `⚠️ ${parsed.message}` });
                 await performLookup(appointment.phone, appointment.tracking_code);
                 return;
@@ -139,7 +147,7 @@ export function TrackAppointmentPage() {
         } catch (err) {
             setAlert({
                 type: 'error',
-                message: `⚠️ ${isNetworkError(err) ? NETWORK_ERROR_MESSAGE : 'خطا در لغو نوبت رخ داد.'}`,
+                message: `⚠️ ${toFriendlyErrorMessage(err, 'در لغو نوبت مشکلی پیش آمد. لطفاً دوباره تلاش کنید.')}`,
             });
         } finally {
             setCancelling(false);
@@ -206,131 +214,175 @@ export function TrackAppointmentPage() {
                         </div>
                     </div>
 
-                    <Button type="submit" block loading={loading}>
-                        {loading ? 'در حال جست‌وجو...' : '🔍 جست‌وجوی نوبت'}
+                    <Button type="submit" block loading={viewState === 'loading'}>
+                        {viewState === 'loading' ? 'در حال جست‌وجو...' : '🔍 جست‌وجوی نوبت'}
                     </Button>
                 </form>
 
-                {appointment && (
-                    <div id="tracked-appointment-card" className="mt-6">
-                        <div className="summary-box">
-                            <div className="summary-item">
-                                <span className="summary-label">وضعیت نوبت:</span>
-                                <StatusBadge status={appointment.status} />
-                            </div>
-                            <div className="summary-item">
-                                <span className="summary-label">کد پیگیری:</span>
-                                <span className="summary-value badge" dir="ltr">
-                                    {appointment.tracking_code}
-                                </span>
-                            </div>
-                            <div className="summary-item">
-                                <span className="summary-label">نام مشتری:</span>
-                                <span className="summary-value">{appointment.name}</span>
-                            </div>
-                            <div className="summary-item">
-                                <span className="summary-label">شماره موبایل:</span>
-                                <span className="summary-value" dir="ltr">
-                                    {appointment.phone}
-                                </span>
-                            </div>
-                            <div className="summary-item">
-                                <span className="summary-label">خدمات:</span>
-                                <span className="summary-value">{appointment.service_name}</span>
-                            </div>
-                            <div className="summary-item">
-                                <span className="summary-label">مدت کل:</span>
-                                <span className="summary-value">{toPersianDigits(appointment.duration)} دقیقه</span>
-                            </div>
-                            {appointment.total_price > 0 && (
+                <div className="mt-6">
+                    {viewState === 'idle' && (
+                        <StateMessage
+                            id="track-empty-idle"
+                            state="empty"
+                            emptyIcon="🔍"
+                            message="برای مشاهده جزئیات نوبت، شماره موبایل و کد پیگیری ۶ رقمی خود را وارد و جست‌وجو کنید."
+                        />
+                    )}
+
+                    {viewState === 'loading' && (
+                        <StateMessage
+                            id="track-loading"
+                            state="loading"
+                            skeletonVariant="form"
+                            message="در حال جست‌وجوی اطلاعات نوبت شما..."
+                        />
+                    )}
+
+                    {viewState === 'not-found' && (
+                        <StateMessage
+                            id="track-not-found"
+                            state="empty"
+                            emptyIcon="🔎"
+                            message={errorMessage || 'نوبتی با این شماره موبایل و کد پیگیری یافت نشد.'}
+                        />
+                    )}
+
+                    {viewState === 'error' && (
+                        <StateMessage
+                            id="track-error"
+                            state="error"
+                            message={errorMessage}
+                            onRetry={() => performLookup(phone, trackingCode)}
+                        />
+                    )}
+
+                    {viewState === 'ready' && appointment && (
+                        <div id="tracked-appointment-card">
+                            <div className="summary-box">
                                 <div className="summary-item">
-                                    <span className="summary-label">هزینه کل:</span>
-                                    <span className="summary-value">{formatPrice(appointment.total_price)}</span>
+                                    <span className="summary-label">وضعیت نوبت:</span>
+                                    <StatusBadge status={appointment.status} />
                                 </div>
-                            )}
-                            <div className="summary-item">
-                                <span className="summary-label">تاریخ و ساعت حضور:</span>
-                                <span className="summary-value highlight">
-                                    {appointment.date} | از {toPersianDigits(appointment.time)} تا{' '}
-                                    {toPersianDigits(appointment.end_time)}
-                                </span>
-                            </div>
-                            <div className="summary-item">
-                                <span className="summary-label">مهلت لغو آنلاین (تا {toPersianDigits(appointment.cancellation_deadline_hours)} ساعت قبل):</span>
-                                <span className="summary-value text-sm" dir="ltr">
-                                    {appointment.cancellation_deadline}
-                                </span>
-                            </div>
-                        </div>
-
-                        <div className="space-y-3">
-                            {appointment.can_cancel ? (
-                                !confirmingCancel ? (
-                                    <Button
-                                        type="button"
-                                        id="customer-cancel-btn"
-                                        block
-                                        onClick={() => setConfirmingCancel(true)}
-                                    >
-                                        ✕ لغو این نوبت
-                                    </Button>
-                                ) : (
-                                    <div className="p-4 rounded-xl border border-[#fecaca] bg-[#fff5f5] space-y-3">
-                                        <p className="text-sm font-semibold text-[#991b1b]">
-                                            آیا از لغو نوبت ساعت {toPersianDigits(appointment.time)} تاریخ{' '}
-                                            {appointment.date} اطمینان دارید؟
-                                        </p>
-                                        <div className="flex flex-wrap gap-3">
-                                            <Button
-                                                type="button"
-                                                id="confirm-customer-cancel-btn"
-                                                loading={cancelling}
-                                                onClick={handleCustomerCancel}
-                                            >
-                                                {cancelling ? 'در حال لغو...' : 'بله، نوبت را لغو کن'}
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant="secondary"
-                                                disabled={cancelling}
-                                                onClick={() => setConfirmingCancel(false)}
-                                            >
-                                                انصراف
-                                            </Button>
-                                        </div>
+                                <div className="summary-item">
+                                    <span className="summary-label">کد پیگیری:</span>
+                                    <span className="summary-value badge" dir="ltr">
+                                        {appointment.tracking_code}
+                                    </span>
+                                </div>
+                                <div className="summary-item">
+                                    <span className="summary-label">نام مشتری:</span>
+                                    <span className="summary-value" title={appointment.name}>
+                                        {appointment.name}
+                                    </span>
+                                </div>
+                                <div className="summary-item">
+                                    <span className="summary-label">شماره موبایل:</span>
+                                    <span className="summary-value" dir="ltr">
+                                        {appointment.phone}
+                                    </span>
+                                </div>
+                                <div className="summary-item">
+                                    <span className="summary-label">خدمات:</span>
+                                    <span className="summary-value" title={appointment.service_name}>
+                                        {appointment.service_name}
+                                    </span>
+                                </div>
+                                <div className="summary-item">
+                                    <span className="summary-label">مدت کل:</span>
+                                    <span className="summary-value">{toPersianDigits(appointment.duration)} دقیقه</span>
+                                </div>
+                                {appointment.total_price > 0 && (
+                                    <div className="summary-item">
+                                        <span className="summary-label">هزینه کل:</span>
+                                        <span className="summary-value">{formatPrice(appointment.total_price)}</span>
                                     </div>
-                                )
-                            ) : (
-                                <div className="space-y-2">
-                                    <button
-                                        type="button"
-                                        id="customer-cancel-disabled-btn"
-                                        disabled
-                                        className="btn btn-block bg-[#e2e8f0] text-[#64748b] cursor-not-allowed opacity-80"
-                                    >
-                                        ✕ امکان لغو آنلاین وجود ندارد
-                                    </button>
-                                    {appointment.cancel_disabled_reason && (
-                                        <div
-                                            id="cancel-disabled-reason"
-                                            className="p-3 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-sm text-[#991b1b]"
-                                        >
-                                            ⛔ {appointment.cancel_disabled_reason}
-                                        </div>
-                                    )}
+                                )}
+                                <div className="summary-item">
+                                    <span className="summary-label">تاریخ و ساعت حضور:</span>
+                                    <span className="summary-value highlight">
+                                        {appointment.date} | از {toPersianDigits(appointment.time)} تا{' '}
+                                        {toPersianDigits(appointment.end_time)}
+                                    </span>
                                 </div>
-                            )}
+                                <div className="summary-item">
+                                    <span className="summary-label">
+                                        مهلت لغو آنلاین (تا {toPersianDigits(appointment.cancellation_deadline_hours)} ساعت قبل):
+                                    </span>
+                                    <span className="summary-value text-sm" dir="ltr">
+                                        {appointment.cancellation_deadline}
+                                    </span>
+                                </div>
+                            </div>
 
-                            {appointment.status === 'cancelled' && (
-                                <div className="text-center pt-2">
-                                    <Link to="/booking" className="btn btn-secondary">
-                                        رزرو نوبت جدید ←
-                                    </Link>
-                                </div>
-                            )}
+                            <div className="space-y-3">
+                                {appointment.can_cancel ? (
+                                    !confirmingCancel ? (
+                                        <Button
+                                            type="button"
+                                            id="customer-cancel-btn"
+                                            block
+                                            onClick={() => setConfirmingCancel(true)}
+                                        >
+                                            ✕ لغو این نوبت
+                                        </Button>
+                                    ) : (
+                                        <div className="p-4 rounded-xl border border-[#fecaca] bg-[#fff5f5] space-y-3">
+                                            <p className="text-sm font-semibold text-[#991b1b]">
+                                                آیا از لغو نوبت ساعت {toPersianDigits(appointment.time)} تاریخ{' '}
+                                                {appointment.date} اطمینان دارید؟
+                                            </p>
+                                            <div className="flex flex-wrap gap-3">
+                                                <Button
+                                                    type="button"
+                                                    id="confirm-customer-cancel-btn"
+                                                    loading={cancelling}
+                                                    onClick={handleCustomerCancel}
+                                                >
+                                                    {cancelling ? 'در حال لغو...' : 'بله، نوبت را لغو کن'}
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="secondary"
+                                                    disabled={cancelling}
+                                                    onClick={() => setConfirmingCancel(false)}
+                                                >
+                                                    انصراف
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    )
+                                ) : (
+                                    <div className="space-y-2">
+                                        <button
+                                            type="button"
+                                            id="customer-cancel-disabled-btn"
+                                            disabled
+                                            className="btn btn-block bg-[#e2e8f0] text-[#64748b] cursor-not-allowed opacity-80"
+                                        >
+                                            ✕ امکان لغو آنلاین وجود ندارد
+                                        </button>
+                                        {appointment.cancel_disabled_reason && (
+                                            <div
+                                                id="cancel-disabled-reason"
+                                                className="p-3 rounded-lg bg-[#fef2f2] border border-[#fecaca] text-sm text-[#991b1b]"
+                                            >
+                                                ⛔ {appointment.cancel_disabled_reason}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+
+                                {appointment.status === 'cancelled' && (
+                                    <div className="text-center pt-2">
+                                        <Link to="/booking" className="btn btn-secondary">
+                                            رزرو نوبت جدید ←
+                                        </Link>
+                                    </div>
+                                )}
+                            </div>
                         </div>
-                    </div>
-                )}
+                    )}
+                </div>
             </Card>
         </Layout>
     );

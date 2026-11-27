@@ -10,8 +10,10 @@ interface ServiceCardProps {
 export function ServiceCard({ service }: ServiceCardProps) {
     return (
         <Card variant="service">
-            <div className="service-card-top">
-                <h3 className="service-name">{service.name}</h3>
+            <div className="service-card-top min-w-0">
+                <h3 className="service-name text-clamp-2" title={service.name}>
+                    {service.name}
+                </h3>
                 <span className="service-duration">
                     ⏱ {toPersianDigits(service.duration)} دقیقه
                 </span>

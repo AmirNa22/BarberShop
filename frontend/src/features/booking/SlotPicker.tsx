@@ -1,4 +1,5 @@
 import { toPersianDigits } from '../../lib/formatters';
+import { StateMessage } from '../../ui';
 import type { SlotsStatus } from './useAvailableSlots';
 import type { SlotInfo } from './types';
 
@@ -10,6 +11,7 @@ interface SlotPickerProps {
     errorMessage?: string | null;
     selectedTime: string;
     onSelect: (time: string) => void;
+    onRetry?: () => void;
 }
 
 export function SlotPicker({
@@ -20,39 +22,56 @@ export function SlotPicker({
     errorMessage,
     selectedTime,
     onSelect,
+    onRetry,
 }: SlotPickerProps) {
     return (
         <div id="slots-container" className="slots-grid">
             {status === 'no-services' && (
-                <div className="slots-empty-notice">
-                    ابتدا حداقل یک خدمت را انتخاب کنید تا زمان‌های متناسب با مدت‌زمان آن نمایش داده شود.
-                </div>
+                <StateMessage
+                    state="empty"
+                    emptyIcon="✂️"
+                    message="ابتدا حداقل یک خدمت را انتخاب کنید تا زمان‌های متناسب با مدت‌زمان آن نمایش داده شود."
+                />
             )}
 
             {status === 'no-date' && (
-                <div className="slots-empty-notice">ابتدا تاریخ حضور را انتخاب فرمایید.</div>
+                <StateMessage
+                    state="empty"
+                    emptyIcon="📅"
+                    message="ابتدا تاریخ حضور را انتخاب فرمایید."
+                />
             )}
 
             {status === 'loading' && (
-                <div className="slots-loading">در حال محاسبه ساعت‌های آزاد بر اساس مدت خدمات...</div>
+                <StateMessage
+                    state="loading"
+                    skeletonVariant="slots"
+                    message="در حال محاسبه ساعت‌های آزاد بر اساس مدت خدمات..."
+                />
             )}
 
             {status === 'closed' && (
-                <div className="slots-empty-notice">
-                    🚫 {closureReason || 'این روز تعطیل است.'} لطفاً تاریخ دیگری را انتخاب فرمایید.
-                </div>
+                <StateMessage
+                    state="empty"
+                    emptyIcon="🚫"
+                    message={`${closureReason || 'این روز تعطیل است.'} لطفاً تاریخ دیگری را انتخاب فرمایید.`}
+                />
             )}
 
             {status === 'full' && (
-                <div className="slots-empty-notice">
-                    متأسفانه در این تاریخ زمان خالی کافی برای مجموع مدت خدمات انتخاب‌شده ({toPersianDigits(totalDuration)} دقیقه) وجود ندارد. لطفاً تاریخ یا خدمات دیگری انتخاب فرمایید.
-                </div>
+                <StateMessage
+                    state="empty"
+                    emptyIcon="📭"
+                    message={`متأسفانه در این تاریخ زمان خالی کافی برای مجموع مدت خدمات انتخاب‌شده (${toPersianDigits(totalDuration)} دقیقه) وجود ندارد. لطفاً تاریخ یا خدمات دیگری انتخاب فرمایید.`}
+                />
             )}
 
             {status === 'error' && (
-                <div className="slots-empty-notice text-[#c62828]">
-                    ⚠️ {errorMessage || 'خطا در برقراری ارتباط با سرور برای دریافت ساعت‌های آزاد.'}
-                </div>
+                <StateMessage
+                    state="error"
+                    message={errorMessage || 'برقراری ارتباط با سرور برای دریافت ساعت‌های آزاد ناموفق بود.'}
+                    onRetry={onRetry}
+                />
             )}
 
             {status === 'ready' &&

@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-    NETWORK_ERROR_MESSAGE,
     extractApiErrors,
-    isNetworkError,
     requestJson,
+    toFriendlyErrorMessage,
     type ApiErrorBody,
 } from '../../lib/api';
 import {
@@ -13,7 +12,7 @@ import {
     normalizeDigits,
     toPersianDigits,
 } from '../../lib/formatters';
-import { AlertBox, Button, Card, FieldError, Layout } from '../../ui';
+import { AlertBox, Button, Card, FieldError, Layout, StateMessage } from '../../ui';
 import { useSettings } from '../settings/SettingsContext';
 import { BookingConfirmation } from './BookingConfirmation';
 import { SlotPicker } from './SlotPicker';
@@ -62,6 +61,9 @@ export function BookingPage() {
 
     const [services, setServices] = useState<ServiceItem[]>([]);
     const [servicesState, setServicesState] = useState<ServicesLoadState>('loading');
+    const [servicesErrorMsg, setServicesErrorMsg] = useState<string>(
+        'دریافت لیست خدمات از سرور انجام نشد. لطفاً دوباره تلاش کنید.'
+    );
 
     const [step, setStep] = useState<BookingStep>(1);
     const [selectedServiceIds, setSelectedServiceIds] = useState<number[]>([]);
@@ -107,35 +109,39 @@ export function BookingPage() {
     }, [shopName]);
 
     // بارگذاری خدمات فعال و تیک زدن خودکار خدمت لینک‌شده از صفحه اصلی
-    useEffect(() => {
-        let cancelled = false;
-        (async () => {
-            try {
-                const result = await requestJson<ServiceItem[]>('/api/services');
-                if (cancelled) return;
-                if (!result.ok || !Array.isArray(result.data)) {
-                    throw new Error('خطا در دریافت خدمات');
-                }
-                setServices(result.data);
-                setServicesState('ready');
-
-                if (preselectedService) {
-                    const match = result.data.find(
-                        (s) => s.name.trim() === preselectedService.trim()
-                    );
-                    if (match) {
-                        setSelectedServiceIds([match.id]);
-                    }
-                }
-            } catch {
-                if (cancelled) return;
-                setServicesState('error');
+    const loadServices = useCallback(async () => {
+        setServicesState('loading');
+        try {
+            const result = await requestJson<ServiceItem[] | ApiErrorBody>('/api/services');
+            if (!result.ok || !Array.isArray(result.data)) {
+                const parsed = extractApiErrors(
+                    !Array.isArray(result.data) ? result.data : null,
+                    'دریافت لیست خدمات از سرور انجام نشد. لطفاً دوباره تلاش کنید.'
+                );
+                throw new Error(parsed.message);
             }
-        })();
-        return () => {
-            cancelled = true;
-        };
+            setServices(result.data);
+            setServicesState('ready');
+
+            if (preselectedService) {
+                const match = result.data.find(
+                    (s) => s.name.trim() === preselectedService.trim()
+                );
+                if (match) {
+                    setSelectedServiceIds((prev) => (prev.length === 0 ? [match.id] : prev));
+                }
+            }
+        } catch (err) {
+            setServicesErrorMsg(
+                toFriendlyErrorMessage(err, 'دریافت لیست خدمات از سرور انجام نشد. لطفاً دوباره تلاش کنید.')
+            );
+            setServicesState('error');
+        }
     }, [preselectedService]);
+
+    useEffect(() => {
+        loadServices();
+    }, [loadServices]);
 
     // اگر ساعت انتخاب‌شده پس از فیلتر شدن دیگر معتبر نباشد، پاک شود
     useEffect(() => {
@@ -327,11 +333,7 @@ export function BookingPage() {
                 0
             );
         } catch (err) {
-            let message = err instanceof Error && err.message ? err.message : 'خطای ناشناخته رخ داده است.';
-            if (isNetworkError(err)) {
-                message = NETWORK_ERROR_MESSAGE;
-            }
-            setFormError(`⚠️ ${message}`);
+            setFormError(`⚠️ ${toFriendlyErrorMessage(err, 'در ثبت نوبت مشکلی پیش آمد. لطفاً دوباره تلاش کنید.')}`);
             setTimeout(() => errorRef.current?.scrollIntoView({ behavior: 'smooth' }), 0);
         } finally {
             setSubmitting(false);
@@ -402,9 +404,12 @@ export function BookingPage() {
                             📌 خلاصه انتخاب‌های شما
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
-                            <div>
+                            <div className="min-w-0">
                                 <span className="text-xs text-[#64748b] block">خدمت‌های انتخابی:</span>
-                                <strong className="text-[#14213D]">
+                                <strong
+                                    className="text-[#14213D] text-clamp-2"
+                                    title={selectedServices.map((s) => s.name).join(' + ')}
+                                >
                                     {selectedServices.length > 0
                                         ? selectedServices.map((s) => s.name).join(' + ')
                                         : 'هنوز خدمتی انتخاب نشده'}
@@ -449,17 +454,25 @@ export function BookingPage() {
                                         className={`multi-service-grid${fieldErrors.service_ids ? ' slots-error' : ''}`}
                                     >
                                         {servicesState === 'loading' && (
-                                            <div className="slots-empty-notice">در حال دریافت لیست خدمات از سرور...</div>
+                                            <StateMessage
+                                                state="loading"
+                                                skeletonVariant="cards"
+                                                message="در حال بارگذاری خدمات..."
+                                            />
                                         )}
                                         {servicesState === 'error' && (
-                                            <div className="slots-empty-notice text-[#c62828]">
-                                                ⚠️ خطا در بارگذاری خدمات (لطفاً از اتصال به سرور اطمینان حاصل کنید).
-                                            </div>
+                                            <StateMessage
+                                                state="error"
+                                                message={servicesErrorMsg}
+                                                onRetry={loadServices}
+                                            />
                                         )}
                                         {servicesState === 'ready' && services.length === 0 && (
-                                            <div className="slots-empty-notice">
-                                                در حال حاضر هیچ خدمت فعالی برای رزرو وجود ندارد.
-                                            </div>
+                                            <StateMessage
+                                                state="empty"
+                                                emptyIcon="✂️"
+                                                message="در حال حاضر هیچ خدمت فعالی برای رزرو ثبت نشده است."
+                                            />
                                         )}
                                         {servicesState === 'ready' &&
                                             services.map((service) => {
@@ -475,19 +488,22 @@ export function BookingPage() {
                                                             onChange={() => toggleService(service.id)}
                                                             className="sr-only"
                                                         />
-                                                        <div className="flex items-start justify-between gap-2">
-                                                            <div className="flex items-center gap-2.5">
+                                                        <div className="flex items-start justify-between gap-2 min-w-0">
+                                                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                                                 <span
                                                                     className={`service-check-box${isChecked ? ' checked' : ''}`}
                                                                     aria-hidden="true"
                                                                 >
                                                                     {isChecked ? '✓' : ''}
                                                                 </span>
-                                                                <span className="font-bold text-[#14213D]">
+                                                                <span
+                                                                    className="font-bold text-[#14213D] text-clamp-2"
+                                                                    title={service.name}
+                                                                >
                                                                     {service.name}
                                                                 </span>
                                                             </div>
-                                                            <span className="service-duration">
+                                                            <span className="service-duration shrink-0">
                                                                 ⏱ {toPersianDigits(service.duration)} دقیقه
                                                             </span>
                                                         </div>
@@ -555,6 +571,7 @@ export function BookingPage() {
                                             errorMessage={slotsError}
                                             selectedTime={time}
                                             onSelect={handleSlotSelect}
+                                            onRetry={() => setSlotsRefreshKey((k) => k + 1)}
                                         />
                                     </div>
                                     {time && (
@@ -649,7 +666,9 @@ export function BookingPage() {
                                 <div className="summary-box">
                                     <div className="summary-item">
                                         <span className="summary-label">نام مشتری:</span>
-                                        <span className="summary-value">{name.trim()}</span>
+                                        <span className="summary-value" title={name.trim()}>
+                                            {name.trim()}
+                                        </span>
                                     </div>
                                     <div className="summary-item">
                                         <span className="summary-label">شماره موبایل:</span>
@@ -659,7 +678,10 @@ export function BookingPage() {
                                     </div>
                                     <div className="summary-item">
                                         <span className="summary-label">خدمت‌های انتخاب‌شده:</span>
-                                        <span className="summary-value">
+                                        <span
+                                            className="summary-value"
+                                            title={selectedServices.map((s) => s.name).join(' + ')}
+                                        >
                                             {selectedServices.map((s) => s.name).join(' + ')}
                                         </span>
                                     </div>

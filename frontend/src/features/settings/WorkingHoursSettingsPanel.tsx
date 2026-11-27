@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
-    NETWORK_ERROR_MESSAGE,
     extractApiErrors,
-    isNetworkError,
     requestJson,
+    toFriendlyErrorMessage,
     type ApiErrorBody,
 } from '../../lib/api';
 import { getTodayDateString, toPersianDigits } from '../../lib/formatters';
@@ -68,7 +67,7 @@ export function WorkingHoursSettingsPanel({
             setLoadState('ready');
         } catch (err) {
             setLoadError(
-                `⚠️ ${isNetworkError(err) ? NETWORK_ERROR_MESSAGE : err instanceof Error ? err.message : 'خطا در بارگذاری'}`
+                toFriendlyErrorMessage(err, 'دریافت برنامه ساعات کاری انجام نشد. لطفاً دوباره تلاش کنید.')
             );
             setLoadState('error');
         }
@@ -132,10 +131,7 @@ export function WorkingHoursSettingsPanel({
                 });
             }
         } catch (err) {
-            onAlert(
-                `⚠️ ${isNetworkError(err) ? NETWORK_ERROR_MESSAGE : err instanceof Error ? err.message : 'خطا در ذخیره'}`,
-                'error'
-            );
+            onAlert(`⚠️ ${toFriendlyErrorMessage(err, 'ذخیره ساعات کاری انجام نشد.')}`, 'error');
         } finally {
             setSavingDays(false);
         }
@@ -200,10 +196,7 @@ export function WorkingHoursSettingsPanel({
             setReason('');
             await fetchAll();
         } catch (err) {
-            onAlert(
-                `⚠️ ${isNetworkError(err) ? NETWORK_ERROR_MESSAGE : err instanceof Error ? err.message : 'خطای سرور'}`,
-                'error'
-            );
+            onAlert(`⚠️ ${toFriendlyErrorMessage(err, 'ثبت تعطیلی یا مرخصی انجام نشد.')}`, 'error');
         } finally {
             setSavingTimeOff(false);
         }
@@ -227,17 +220,20 @@ export function WorkingHoursSettingsPanel({
             onAlert(result.data?.message || 'حذف شد.', 'success');
             await fetchAll();
         } catch (err) {
-            onAlert(
-                `⚠️ ${isNetworkError(err) ? NETWORK_ERROR_MESSAGE : err instanceof Error ? err.message : 'خطای حذف'}`,
-                'error'
-            );
+            onAlert(`⚠️ ${toFriendlyErrorMessage(err, 'حذف تعطیلی یا مرخصی انجام نشد.')}`, 'error');
         } finally {
             setDeletingId(null);
         }
     };
 
     if (loadState === 'loading') {
-        return <StateMessage state="loading" message="در حال دریافت برنامه ساعات کاری..." />;
+        return (
+            <StateMessage
+                state="loading"
+                skeletonVariant="rows"
+                message="در حال دریافت برنامه ساعات کاری..."
+            />
+        );
     }
 
     if (loadState === 'error') {
@@ -245,7 +241,6 @@ export function WorkingHoursSettingsPanel({
             <StateMessage
                 state="error"
                 message={loadError}
-                retryLabel="تلاش مجدد"
                 onRetry={fetchAll}
             />
         );
@@ -500,7 +495,11 @@ export function WorkingHoursSettingsPanel({
                                                 ? 'کل روز'
                                                 : `${toPersianDigits(item.start_time)} تا ${toPersianDigits(item.end_time)}`}
                                         </td>
-                                        <td>{item.reason || '-'}</td>
+                                        <td>
+                                            <span className="cell-truncate" title={item.reason || ''}>
+                                                {item.reason || '-'}
+                                            </span>
+                                        </td>
                                         <td>
                                             <button
                                                 type="button"
