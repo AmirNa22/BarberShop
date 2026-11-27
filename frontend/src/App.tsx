@@ -4,6 +4,7 @@ import { AdminLoginPage } from './features/auth/AdminLoginPage';
 import { AuthProvider } from './features/auth/AuthContext';
 import { ProtectedRoute } from './features/auth/ProtectedRoute';
 import { BookingPage } from './features/booking/BookingPage';
+import { AdminServicesPage } from './features/services/AdminServicesPage';
 import { ServicesPage } from './features/services/ServicesPage';
 import { ErrorBoundary } from './ui';
 
@@ -22,6 +23,7 @@ export default function App() {
                         <Route element={<ProtectedRoute />}>
                             <Route path="/admin" element={<Navigate to="/admin/appointments" replace />} />
                             <Route path="/admin/appointments" element={<AppointmentsPage />} />
+                            <Route path="/admin/services" element={<AdminServicesPage />} />
                             <Route path="/appointments" element={<Navigate to="/admin/appointments" replace />} />
                             <Route path="/appointments.html" element={<Navigate to="/admin/appointments" replace />} />
                         </Route>

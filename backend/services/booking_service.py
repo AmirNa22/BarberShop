@@ -57,14 +57,21 @@ def create_new_appointment(payload: AppointmentCreate) -> dict:
     try:
         cursor = conn.cursor()
 
-        # بررسی وجود واقعی خدمت در پایگاه‌داده
+        # بررسی وجود واقعی و فعال بودن خدمت در پایگاه‌داده
         cursor.execute(
-            "SELECT id FROM services WHERE name = ?",
+            "SELECT id, is_active FROM services WHERE name = ?",
             (payload.service_name,),
         )
-        if not cursor.fetchone():
+        service_row = cursor.fetchone()
+        if not service_row:
             raise ServiceError(
                 "خدمت انتخاب‌شده در فهرست خدمات سامانه وجود ندارد.",
+                status_code=422,
+                field="service_name",
+            )
+        if not service_row["is_active"]:
+            raise ServiceError(
+                "این خدمت در حال حاضر غیرفعال است و امکان رزرو آن وجود ندارد.",
                 status_code=422,
                 field="service_name",
             )

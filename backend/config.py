@@ -35,7 +35,7 @@ ALLOWED_ORIGINS: list[str] = [
     if origin.strip()
 ]
 
-ALLOWED_METHODS: list[str] = ["GET", "POST", "PUT", "OPTIONS"]
+ALLOWED_METHODS: list[str] = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
 ALLOWED_HEADERS: list[str] = ["Content-Type", "Authorization"]
 
 # تنظیمات احراز هویت مدیر از .env (در صورت نبود AUTH_SECRET، یک کلید تصادفی موقت در حافظه ساخته می‌شود)

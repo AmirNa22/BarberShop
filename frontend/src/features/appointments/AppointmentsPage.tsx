@@ -129,8 +129,9 @@ export function AppointmentsPage() {
             subtitle="پنل مدیریت و مشاهده نوبت‌های روزانه (ویژه صاحب‌کار)"
             mode="inner"
             navLinks={[
-                { to: '/', label: '← بازگشت به صفحه اصلی' },
-                { to: '/booking', label: '+ ثبت نوبت جدید' },
+                { to: '/', label: '← صفحه اصلی' },
+                { to: '/admin/services', label: '✂️ مدیریت خدمات' },
+                { to: '/booking', label: '+ ثبت نوبت' },
             ]}
             onLogout={logout}
             footerText="© ۱۴۰۳ Amir Style Studio - پنل نوبت‌های صاحب‌کار"

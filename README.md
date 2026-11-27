@@ -105,6 +105,7 @@ npm.cmd run dev
 - **فرم رزرو نوبت:** [http://127.0.0.1:3000/booking](http://127.0.0.1:3000/booking)
 - **ورود مدیر:** [http://127.0.0.1:3000/admin/login](http://127.0.0.1:3000/admin/login)
 - **پنل مدیریت نوبت‌های صاحب‌کار (نیازمند ورود):** [http://127.0.0.1:3000/admin/appointments](http://127.0.0.1:3000/admin/appointments)
+- **پنل مدیریت خدمات صاحب‌کار (نیازمند ورود):** [http://127.0.0.1:3000/admin/services](http://127.0.0.1:3000/admin/services)
 
 برای بررسی تایپ‌ها و ساخت نسخه نهایی (Production Build) فرانت‌اند:
 ```powershell
@@ -120,7 +121,9 @@ npm.cmd --prefix frontend run build
 | `POST` | `/api/auth/login` | ورود صاحب آرایشگاه و دریافت توکن JWT |
 | `GET` | `/api/auth/me` | بررسی اعتبار نشست فعلی مدیر (نیازمند توکن) |
 | `GET` | `/api/test` | بررسی سلامت و برقراری ارتباط با سرور FastAPI |
-| `GET` | `/api/services` | دریافت فهرست کامل خدمات به همراه قیمت و زمان |
+| `GET` | `/api/services` | دریافت فهرست خدمات فعال به همراه قیمت و زمان |
+| `GET / POST` | `/api/admin/services` | دریافت تمام خدمات و افزودن خدمت جدید (نیازمند توکن مدیر) |
+| `PUT / PATCH / DELETE` | `/api/admin/services/<id>` | ویرایش، فعال/غیرفعال‌سازی (`/status`) و حذف خدمت بدون نوبت (نیازمند توکن مدیر) |
 | `GET` | `/api/available-slots?date=YYYY-MM-DD` | استعلام وضعیت اسلات‌های ۳۰ دقیقه‌ای (آزاد یا پر) |
 | `POST` | `/api/appointments` | ثبت نوبت جدید با اعتبارسنجی مدل Pydantic و قوانین R1 تا R3 |
 | `GET` | `/api/appointments?date=YYYY-MM-DD` | دریافت لیست نوبت‌های یک روز مشخص (نیازمند توکن مدیر) |

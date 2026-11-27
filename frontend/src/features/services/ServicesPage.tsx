@@ -98,7 +98,15 @@ export function ServicesPage() {
                     />
                 )}
 
-                {servicesState === 'ready' && (
+                {servicesState === 'ready' && services.length === 0 && (
+                    <StateMessage
+                        id="services-empty"
+                        state="empty"
+                        message="در حال حاضر خدمتی برای نمایش فعال نیست."
+                    />
+                )}
+
+                {servicesState === 'ready' && services.length > 0 && (
                     <div id="services-grid" className="services-grid">
                         {services.map((service) => (
                             <ServiceCard key={service.id} service={service} />

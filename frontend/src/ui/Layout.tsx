@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 interface NavAction {
@@ -9,7 +9,7 @@ interface NavAction {
 interface LayoutProps {
     subtitle: string;
     mode?: 'home' | 'inner';
-    navLinks?: [NavAction, NavAction];
+    navLinks?: NavAction[];
     onLogout?: () => void;
     footerText?: string;
     children: ReactNode;
@@ -44,15 +44,16 @@ export function Layout({
                         </Link>
                     </div>
                 ) : (
-                    navLinks && (
-                        <div className="header-nav">
-                            <Link to={navLinks[0].to} className="nav-link">
-                                {navLinks[0].label}
-                            </Link>
-                            <span className="nav-divider">|</span>
-                            <Link to={navLinks[1].to} className="nav-link">
-                                {navLinks[1].label}
-                            </Link>
+                    navLinks && navLinks.length > 0 && (
+                        <div className="header-nav" style={{ flexWrap: 'wrap' }}>
+                            {navLinks.map((item, idx) => (
+                                <Fragment key={item.to}>
+                                    {idx > 0 && <span className="nav-divider">|</span>}
+                                    <Link to={item.to} className="nav-link">
+                                        {item.label}
+                                    </Link>
+                                </Fragment>
+                            ))}
                             {onLogout && (
                                 <>
                                     <span className="nav-divider">|</span>
