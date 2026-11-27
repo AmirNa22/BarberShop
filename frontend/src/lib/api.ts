@@ -3,8 +3,40 @@ export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0
 /** حداکثر زمان انتظار برای پاسخ سرور؛ پس از آن درخواست به‌عنوان خطا در نظر گرفته می‌شود */
 export const REQUEST_TIMEOUT_MS = 8000;
 
+export const ADMIN_TOKEN_STORAGE_KEY = 'barbershop_admin_token';
+
 export const NETWORK_ERROR_MESSAGE =
     'خطا در اتصال به سرور بک‌اند. لطفاً اطمینان حاصل کنید که سرور (پورت ۵۰۰۰) در حال اجرا است.';
+
+let onUnauthorizedCallback: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+    onUnauthorizedCallback = handler;
+}
+
+export function getAdminToken(): string | null {
+    try {
+        return window.localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY);
+    } catch {
+        return null;
+    }
+}
+
+export function setAdminToken(token: string): void {
+    try {
+        window.localStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, token);
+    } catch {
+        /* ذخیره نشدن در مرورگر با حالت محدود */
+    }
+}
+
+export function clearAdminToken(): void {
+    try {
+        window.localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+    } catch {
+        /* نادیده گرفته شود */
+    }
+}
 
 export class RequestTimeoutError extends Error {
     constructor() {
@@ -37,12 +69,17 @@ export interface ApiResult<T> {
     data: T | null;
 }
 
+export interface RequestOptions {
+    timeoutMs?: number;
+    auth?: boolean;
+}
+
 function cleanValidationMessage(msg: string): string {
     return msg.startsWith('Value error, ') ? msg.replace('Value error, ', '') : msg;
 }
 
 /**
- * استخراج پیام خطای خوانا و نقشه خطاهای هر فیلد از پاسخ‌های 400 و 422 (سفارشی یا استاندارد Pydantic)
+ * استخراج پیام خطای خوانا و نقشه خطاهای هر فیلد از پاسخ‌های 400، 401 و 422
  */
 export function extractApiErrors(
     data: ApiErrorBody | null | undefined,
@@ -82,21 +119,34 @@ export function extractApiErrors(
 }
 
 /**
- * ارسال درخواست JSON با سقف زمانی.
- * اگر سرور خاموش باشد (خطای شبکه) یا اتصال را بپذیرد ولی پاسخ ندهد (Timeout)، خطا پرتاب می‌شود
- * تا صفحه بتواند وضعیت خطا و دکمه «تلاش مجدد» را نمایش دهد.
+ * ارسال درخواست JSON با سقف زمانی و پشتیبانی از ارسال خودکار توکن مدیر
  */
 export async function requestJson<T>(
     path: string,
     init: RequestInit = {},
-    timeoutMs: number = REQUEST_TIMEOUT_MS
+    optionsOrTimeout: number | RequestOptions = {}
 ): Promise<ApiResult<T>> {
+    const options: RequestOptions =
+        typeof optionsOrTimeout === 'number'
+            ? { timeoutMs: optionsOrTimeout }
+            : optionsOrTimeout;
+    const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
+
+    const headers = new Headers(init.headers);
+    if (options.auth) {
+        const token = getAdminToken();
+        if (token) {
+            headers.set('Authorization', `Bearer ${token}`);
+        }
+    }
+
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
         const response = await fetch(`${API_BASE_URL}${path}`, {
             ...init,
+            headers,
             signal: controller.signal,
         });
 
@@ -106,6 +156,11 @@ export async function requestJson<T>(
         } catch (parseError) {
             if (controller.signal.aborted) throw parseError;
             data = null;
+        }
+
+        if (response.status === 401 && options.auth) {
+            clearAdminToken();
+            onUnauthorizedCallback?.();
         }
 
         return { ok: response.ok, status: response.status, data };

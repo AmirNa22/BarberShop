@@ -15,7 +15,8 @@
   - `frontend/src/features/`: منطق و صفحات هر فیچر به صورت مستقل:
     - `services/`: صفحه اصلی و ویترین کارت‌های خدمات (`/`)
     - `booking/`: فرم رزرو، انتخاب تاریخ، دکمه‌های اسلات ۳۰ دقیقه‌ای و کارت تأییدیه (`/booking`)
-    - `appointments/`: پنل مدیریت صاحب‌کار، آمار روزانه و جدول نوبت‌ها با قابلیت لغو (`/appointments`)
+    - `auth/`: زمینه احراز هویت (`AuthContext`)، صفحه ورود مدیر (`/admin/login`) و محافظ مسیر (`ProtectedRoute`)
+    - `appointments/`: پنل مدیریت محافظت‌شده صاحب‌کار، آمار روزانه و جدول نوبت‌ها با قابلیت لغو (`/admin/appointments`)
   - `frontend/src/lib/`: لایه مشترک ارسال درخواست‌های API با سقف زمانی (`api.ts`) و فرمت‌دهی اعداد و تاریخ (`formatters.ts`).
 - هویت بصری یکپارچه (پالت سرمه‌ای، کرم، مرجانی و سفید) در `frontend/src/index.css` تعریف شده و فونت‌های محلی وزیرمتن از `frontend/public/fonts/` بدون وابستگی آنلاین بارگذاری می‌شوند.
 
@@ -23,20 +24,21 @@
 - ساخته‌شده با زبان Python و فریمورک **FastAPI** که توسط سرور `Uvicorn` روی آدرس محلی `127.0.0.1` و پورت `5000` اجرا می‌شود.
 - کدهای بک‌اند به لایه‌های مجزا تفکیک شده‌اند:
   - `backend/app.py`: نقطه ورود سرور، محدودسازی CORS به مبدأهای مجاز، Middleware ثبت درخواست‌ها، مدیریت یکپارچه خطاها، اتصال Routerها و ارائه مستندات خودکار Swagger UI در `/docs`.
-  - `backend/config.py` و `backend/logging_config.py`: تنظیمات متمرکز (مبدأهای مجاز CORS و مسیر لاگ) و راه‌اندازی لاگر استاندارد پایتون (`RotatingFileHandler` در `backend/logs/app.log` برای درخواست‌ها، ثبت/لغو نوبت و خطاهای ۵۰۰).
-  - `backend/routers/`: دریافت درخواست‌های HTTP و بازگرداندن پاسخ‌های JSON (`services_router`، `booking_router`، `appointments_router`).
-  - `backend/services/`: منطق کسب‌وکار مستقل از HTTP و اجرای قوانین `R1` تا `R4` (`services_service`، `booking_service`، `appointments_service`).
-  - `backend/schemas/`: مدل‌های Pydantic و اعتبارسنجی ساختار ورودی‌ها (`appointments.py`).
+  - `backend/config.py` و `backend/logging_config.py`: بارگذاری متمرکز `.env` و تنظیمات (مبدأهای مجاز CORS، کلید/اعتبار اولیه ورود و مسیر لاگ) و راه‌اندازی لاگر استاندارد پایتون (`RotatingFileHandler` در `backend/logs/app.log`).
+  - `backend/security.py`: توابع هش امن رمز عبور (`PBKDF2-HMAC-SHA256`) و صدور/اعتبارسنجی توکن JWT (`HS256`).
+  - `backend/routers/`: دریافت درخواست‌های HTTP و محافظت از مسیرهای مدیریتی با `require_admin` (`auth_router`، `services_router`، `booking_router`، `appointments_router`).
+  - `backend/services/`: منطق کسب‌وکار مستقل از HTTP و اجرای قوانین `R1` تا `R4` (`auth_service`، `services_service`، `booking_service`، `appointments_service`).
+  - `backend/schemas/`: مدل‌های Pydantic و اعتبارسنجی ساختار ورودی‌ها (`auth.py`، `appointments.py`).
 
-### ۱.۳. پایگاه‌داده (`backend/database.py` و `backend/barbershop.db`)
+### ۱.۳. پایگاه‌داده (`backend/database.py`، `backend/migrations/` و `backend/barbershop.db`)
 - از موتور پایگاه‌داده رابطه‌ای و بدون سرور **SQLite** استفاده می‌کند.
-- فایل `backend/database.py` وظیفه اتصال به فایل `backend/barbershop.db`، ساخت اولیه دو جدول `services` (خدمات) و `appointments` (نوبت‌ها)، و درج خدمات پیش‌فرض در اولین اجرا را بر عهده دارد.
+- فایل `backend/database.py` وظیفه اتصال به `backend/barbershop.db`، ساخت جداول پایه (`services` و `appointments`)، اجرای خودکار فایل‌های شماره‌گذاری‌شده در `backend/migrations/` (با ثبت در جدول `schema_migrations`) و ساخت حساب اولیه مدیر (`admin_users`) از روی متغیرهای `.env` را بر عهده دارد.
 - فایل باینری دیتابیس محلی در `.gitignore` قرار دارد و در گیت ذخیره نمی‌شود.
 
 ### ۱.۴. تست‌های خودکار بک‌اند (`backend/tests/`)
-- رفتار فعلی تمام مسیرهای API و قوانین `R1` تا `R4` توسط **Pytest** و کلاینت تست FastAPI در پوشه `backend/tests/` قفل شده است.
+- رفتار تمام مسیرهای API، احراز هویت مدیر و قوانین `R1` تا `R4` توسط **Pytest** و کلاینت تست FastAPI در پوشه `backend/tests/` قفل شده است.
 - هر تست روی یک فایل دیتابیس موقت و ایزوله اجرا می‌شود تا داده‌های محلی `backend/barbershop.db` دست‌نخورده باقی بمانند.
-- تفکیک فایل‌های تست متناظر با سه حوزه عملکردی است: `test_services.py`، `test_booking.py` و `test_appointments.py`.
+- تفکیک فایل‌های تست متناظر با حوزه‌های سامانه است: `test_auth.py`، `test_services.py`، `test_booking.py`، `test_appointments.py` و `test_robustness.py`.
 
 ---
 

@@ -10,13 +10,15 @@
 BarberShop/
 ├── backend/                  # کدهای سرور (Python + FastAPI)
 │   ├── app.py                # نقطه ورود FastAPI، CORS محدودشده، ثبت لاگ درخواست‌ها و اتصال Routerها
-│   ├── config.py             # تنظیمات متمرکز (مبدأهای مجاز CORS و مسیر فایل لاگ)
+│   ├── config.py             # تنظیمات متمرکز و بارگذاری .env
 │   ├── logging_config.py     # راه‌اندازی لاگر استاندارد پایتون با فایل چرخشی
-│   ├── database.py           # ساخت جداول پایگاه‌داده و مقداردهی اولیه خدمات
-│   ├── routers/              # لایه دریافت درخواست HTTP و بازگرداندن پاسخ JSON
+│   ├── security.py           # هش رمز عبور (PBKDF2) و ساخت/بررسی JWT
+│   ├── database.py           # ساخت جداول، اجرای migrationها و ایجاد حساب اولیه مدیر
+│   ├── migrations/           # اسکریپت‌های نسخه‌بندی‌شده تغییر ساختار دیتابیس
+│   ├── routers/              # لایه دریافت درخواست HTTP و محافظت مسیرهای مدیریتی
 │   ├── services/             # منطق کسب‌وکار مستقل از HTTP و قوانین R1 تا R4
 │   ├── schemas/              # مدل‌های Pydantic و اعتبارسنجی ورودی‌ها
-│   ├── tests/                # تست‌های خودکار Pytest برای قفل کردن رفتار APIها و پایداری
+│   ├── tests/                # تست‌های خودکار Pytest (احراز هویت، APIها و پایداری)
 │   ├── logs/                 # فایل‌های لاگ محلی سرور (نادیده گرفته‌شده در گیت)
 │   ├── barbershop.db         # فایل پایگاه‌داده محلی SQLite (نادیده گرفته‌شده در گیت)
 │   └── requirements.txt      # وابستگی‌های پایتون (FastAPI, Uvicorn, Pydantic, Pytest, HTTPX)
@@ -25,16 +27,17 @@ BarberShop/
 │   ├── vite.config.ts        # تنظیمات Vite و پلاگین Tailwind (پورت 3000)
 │   ├── public/fonts/         # فونت‌های محلی وزیرمتن جهت کارکرد ۱۰۰٪ آفلاین
 │   └── src/
-│       ├── ui/               # اجزای عمومی مشترک (Layout، Card، Button، AlertBox، StateMessage، StatusBadge، StatusBar)
-│       ├── features/         # ماژول‌های مستقل فیچرها (services، booking، appointments)
-│       └── lib/              # توابع مشترک درخواست API و فرمت‌دهی ارقام/تاریخ
+│       ├── ui/               # اجزای عمومی مشترک (Layout، Card، Button، AlertBox، ErrorBoundary، ...)
+│       ├── features/         # ماژول‌های مستقل فیچرها (services، booking، auth، appointments)
+│       └── lib/              # توابع مشترک درخواست API (با ارسال JWT) و فرمت‌دهی ارقام/تاریخ
 ├── docs/                     # مستندات زنده پروژه (محصول، فیچرها، معماری و بک‌لاگ)
 │   ├── README.md             # جدول راهنمای مسیر مستندات
 │   ├── AGENT_RULES.md        # قوانین ایجنت
 │   ├── product/PRD.md        # سند نیازمندی‌های کلی محصول
-│   ├── features/             # اسناد نیازمندی فیچرها (خدمات، رزرو و مدیریت نوبت‌ها)
+│   ├── features/             # اسناد نیازمندی فیچرها (خدمات، رزرو، احراز هویت و مدیریت نوبت‌ها)
 │   ├── architecture/         # نمای کلی معماری و ارتباط بخش‌ها
 │   └── LEVEL2_BACKLOG.md     # بک‌لاگ مشکلات و تصمیم مهاجرت به React.js
+├── .env.example              # نمونه تنظیمات محیطی حساب اولیه مدیر (فایل .env اصلی در گیت نیست)
 ├── AGENTS.md                 # پروتکل ۵ فازی کار ایجنت
 ├── .gitignore                # نادیده‌گیری فایل‌های کش، node_modules، محیط پایتون و دیتابیس در گیت
 └── README.md                 # راهنمای جامع راه‌اندازی و اجرای پروژه
@@ -71,7 +74,7 @@ BarberShop/
      source venv/bin/activate
      ```
 
-3. وابستگی‌های پروژه را نصب کنید:
+3. وابستگی‌های پروژه را نصب کنید و فایل `.env` را از روی `.env.example` با اطلاعات مدیر خود بسازید:
    ```powershell
    pip install -r requirements.txt
    ```
@@ -100,7 +103,8 @@ npm.cmd run dev
 سپس در مرورگر خود آدرس‌های زیر را باز کنید:
 - **صفحه اصلی آرایشگاه:** [http://127.0.0.1:3000/](http://127.0.0.1:3000/)
 - **فرم رزرو نوبت:** [http://127.0.0.1:3000/booking](http://127.0.0.1:3000/booking)
-- **پنل مدیریت نوبت‌های صاحب‌کار:** [http://127.0.0.1:3000/appointments](http://127.0.0.1:3000/appointments)
+- **ورود مدیر:** [http://127.0.0.1:3000/admin/login](http://127.0.0.1:3000/admin/login)
+- **پنل مدیریت نوبت‌های صاحب‌کار (نیازمند ورود):** [http://127.0.0.1:3000/admin/appointments](http://127.0.0.1:3000/admin/appointments)
 
 برای بررسی تایپ‌ها و ساخت نسخه نهایی (Production Build) فرانت‌اند:
 ```powershell
@@ -113,12 +117,14 @@ npm.cmd --prefix frontend run build
 
 | متد | مسیر (Route) | توضیحات |
 | :--- | :--- | :--- |
+| `POST` | `/api/auth/login` | ورود صاحب آرایشگاه و دریافت توکن JWT |
+| `GET` | `/api/auth/me` | بررسی اعتبار نشست فعلی مدیر (نیازمند توکن) |
 | `GET` | `/api/test` | بررسی سلامت و برقراری ارتباط با سرور FastAPI |
 | `GET` | `/api/services` | دریافت فهرست کامل خدمات به همراه قیمت و زمان |
 | `GET` | `/api/available-slots?date=YYYY-MM-DD` | استعلام وضعیت اسلات‌های ۳۰ دقیقه‌ای (آزاد یا پر) |
 | `POST` | `/api/appointments` | ثبت نوبت جدید با اعتبارسنجی مدل Pydantic و قوانین R1 تا R3 |
-| `GET` | `/api/appointments?date=YYYY-MM-DD` | دریافت لیست نوبت‌های یک روز مشخص به ترتیب ساعت |
-| `POST / PUT` | `/api/appointments/<id>/cancel` | لغو نوبت و آزادسازی بازه زمانی طبق قانون R4 |
+| `GET` | `/api/appointments?date=YYYY-MM-DD` | دریافت لیست نوبت‌های یک روز مشخص (نیازمند توکن مدیر) |
+| `POST / PUT` | `/api/appointments/<id>/cancel` | لغو نوبت و آزادسازی بازه زمانی طبق قانون R4 (نیازمند توکن مدیر) |
 | `GET` | `/docs` | پنل تعاملی Swagger UI برای تست مستقیم APIها |
 
 ---

@@ -249,7 +249,7 @@ export function BookingPage() {
             mode="inner"
             navLinks={[
                 { to: '/', label: '← بازگشت به صفحه اصلی' },
-                { to: '/appointments', label: '📋 لیست نوبت‌ها (صاحب‌کار)' },
+                { to: '/admin/appointments', label: '📋 پنل مدیریت (صاحب‌کار)' },
             ]}
         >
             {appointment ? (

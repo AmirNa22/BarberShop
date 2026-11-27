@@ -1,5 +1,6 @@
-from routers.services_router import router as services_router
-from routers.booking_router import router as booking_router
 from routers.appointments_router import router as appointments_router
+from routers.auth_router import router as auth_router
+from routers.booking_router import router as booking_router
+from routers.services_router import router as services_router
 
-__all__ = ["services_router", "booking_router", "appointments_router"]
+__all__ = ["appointments_router", "auth_router", "booking_router", "services_router"]

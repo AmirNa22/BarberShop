@@ -6,12 +6,14 @@ import {
 } from '../../lib/api';
 import { getTodayDateString, toPersianDigits } from '../../lib/formatters';
 import { AlertBox, Button, Card, Layout, StateMessage } from '../../ui';
+import { useAuth } from '../auth/AuthContext';
 import { AppointmentsTable } from './AppointmentsTable';
 import type { AppointmentItem, CancelAppointmentResponse } from './types';
 
 type ViewState = 'loading' | 'error' | 'empty' | 'ready';
 
 export function AppointmentsPage() {
+    const { logout } = useAuth();
     const [selectedDate, setSelectedDate] = useState<string>(getTodayDateString());
     const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
     const [viewState, setViewState] = useState<ViewState>('loading');
@@ -50,7 +52,9 @@ export function AppointmentsPage() {
 
         try {
             const result = await requestJson<AppointmentItem[] | { message?: string }>(
-                `/api/appointments?date=${encodeURIComponent(date)}`
+                `/api/appointments?date=${encodeURIComponent(date)}`,
+                {},
+                { auth: true }
             );
             if (reqId !== fetchRequestId.current) return;
 
@@ -96,7 +100,8 @@ export function AppointmentsPage() {
                 {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                }
+                },
+                { auth: true }
             );
 
             if (!result.ok) {
@@ -127,6 +132,7 @@ export function AppointmentsPage() {
                 { to: '/', label: '← بازگشت به صفحه اصلی' },
                 { to: '/booking', label: '+ ثبت نوبت جدید' },
             ]}
+            onLogout={logout}
             footerText="© ۱۴۰۳ Amir Style Studio - پنل نوبت‌های صاحب‌کار"
         >
             <AlertBox id="alert-box" type={alert?.type ?? 'success'} message={alert?.message ?? null} />

@@ -10,6 +10,7 @@ interface LayoutProps {
     subtitle: string;
     mode?: 'home' | 'inner';
     navLinks?: [NavAction, NavAction];
+    onLogout?: () => void;
     footerText?: string;
     children: ReactNode;
 }
@@ -18,6 +19,7 @@ export function Layout({
     subtitle,
     mode = 'home',
     navLinks,
+    onLogout,
     footerText = '© ۱۴۰۳ Amir Style Studio - سیستم نوبت‌دهی محلی',
     children,
 }: LayoutProps) {
@@ -37,8 +39,8 @@ export function Layout({
                         <Link to="/booking" className="btn btn-primary btn-cta">
                             📅 رزرو آنلاین نوبت
                         </Link>
-                        <Link to="/appointments" className="btn btn-secondary btn-cta">
-                            📋 لیست نوبت‌ها (صاحب‌کار)
+                        <Link to="/admin/appointments" className="btn btn-secondary btn-cta">
+                            📋 پنل مدیریت (صاحب‌کار)
                         </Link>
                     </div>
                 ) : (
@@ -51,6 +53,20 @@ export function Layout({
                             <Link to={navLinks[1].to} className="nav-link">
                                 {navLinks[1].label}
                             </Link>
+                            {onLogout && (
+                                <>
+                                    <span className="nav-divider">|</span>
+                                    <button
+                                        type="button"
+                                        id="logout-btn"
+                                        className="nav-link"
+                                        style={{ cursor: 'pointer', background: 'rgba(255, 107, 91, 0.2)', border: 'none' }}
+                                        onClick={onLogout}
+                                    >
+                                        🚪 خروج از پنل
+                                    </button>
+                                </>
+                            )}
                         </div>
                     )
                 )}

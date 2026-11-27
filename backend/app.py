@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
 from config import ALLOWED_HEADERS, ALLOWED_METHODS, ALLOWED_ORIGINS
 from database import get_db_connection, init_db
 from logging_config import setup_logging
-from routers import appointments_router, booking_router, services_router
+from routers import appointments_router, auth_router, booking_router, services_router
 from services import ServiceError
 
 logger = setup_logging()
@@ -143,6 +143,7 @@ async def service_error_handler(request, exc: ServiceError):
 
 # ----------------- اتصال مسیرهای API (Routers) -----------------
 
+app.include_router(auth_router)
 app.include_router(services_router)
 app.include_router(booking_router)
 app.include_router(appointments_router)

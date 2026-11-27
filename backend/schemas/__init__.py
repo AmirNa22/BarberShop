@@ -4,5 +4,12 @@ from schemas.appointments import (
     normalize_digits,
     parse_iso_date,
 )
+from schemas.auth import AdminLoginRequest
 
-__all__ = ["AppointmentCreate", "VALID_SLOTS", "normalize_digits", "parse_iso_date"]
+__all__ = [
+    "AdminLoginRequest",
+    "AppointmentCreate",
+    "VALID_SLOTS",
+    "normalize_digits",
+    "parse_iso_date",
+]
