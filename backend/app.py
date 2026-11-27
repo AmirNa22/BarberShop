@@ -21,6 +21,7 @@ from routers import (
     auth_router,
     booking_router,
     services_router,
+    settings_router,
     working_hours_router,
 )
 from services import ServiceError
@@ -154,6 +155,7 @@ app.include_router(services_router)
 app.include_router(booking_router)
 app.include_router(appointments_router)
 app.include_router(working_hours_router)
+app.include_router(settings_router)
 
 
 if __name__ == "__main__":

@@ -7,12 +7,14 @@ import {
 import { getTodayDateString, toPersianDigits } from '../../lib/formatters';
 import { AlertBox, Button, Card, Layout, StateMessage } from '../../ui';
 import { useAuth } from '../auth/AuthContext';
+import { useSettings } from '../settings/SettingsContext';
 import { AppointmentsTable } from './AppointmentsTable';
 import type { AppointmentItem, CancelAppointmentResponse } from './types';
 
 type ViewState = 'loading' | 'error' | 'empty' | 'ready';
 
 export function AppointmentsPage() {
+    const { shopName } = useSettings();
     const { logout } = useAuth();
     const [selectedDate, setSelectedDate] = useState<string>(getTodayDateString());
     const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
@@ -37,13 +39,13 @@ export function AppointmentsPage() {
     }, []);
 
     useEffect(() => {
-        document.title = 'مدیریت نوبت‌ها | Amir Style Studio';
+        document.title = `مدیریت نوبت‌ها | ${shopName}`;
         return () => {
             if (alertTimerRef.current !== null) {
                 window.clearTimeout(alertTimerRef.current);
             }
         };
-    }, []);
+    }, [shopName]);
 
     const fetchAppointments = useCallback(async (date: string) => {
         if (!date) return;
@@ -130,12 +132,11 @@ export function AppointmentsPage() {
             mode="inner"
             navLinks={[
                 { to: '/', label: '← صفحه اصلی' },
-                { to: '/admin/services', label: '✂️ مدیریت خدمات' },
-                { to: '/admin/working-hours', label: '⏰ ساعت کاری' },
+                { to: '/admin/settings', label: '⚙️ تنظیمات' },
                 { to: '/booking', label: '+ ثبت نوبت' },
             ]}
             onLogout={logout}
-            footerText="© ۱۴۰۳ Amir Style Studio - پنل نوبت‌های صاحب‌کار"
+            footerSuffix="پنل نوبت‌های صاحب‌کار"
         >
             <AlertBox id="alert-box" type={alert?.type ?? 'success'} message={alert?.message ?? null} />
 

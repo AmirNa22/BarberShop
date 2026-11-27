@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useSettings } from '../features/settings/SettingsContext';
 
 interface NavAction {
     to: string;
@@ -12,7 +13,16 @@ interface LayoutProps {
     navLinks?: NavAction[];
     onLogout?: () => void;
     footerText?: string;
+    footerSuffix?: string;
     children: ReactNode;
+}
+
+function getCurrentPersianYear(): string {
+    try {
+        return new Intl.DateTimeFormat('fa-IR-u-ca-persian', { year: 'numeric' }).format(new Date());
+    } catch {
+        return String(new Date().getFullYear());
+    }
 }
 
 export function Layout({
@@ -20,16 +30,20 @@ export function Layout({
     mode = 'home',
     navLinks,
     onLogout,
-    footerText = '© ۱۴۰۳ Amir Style Studio - سیستم نوبت‌دهی محلی',
+    footerText,
+    footerSuffix = 'سیستم نوبت‌دهی آنلاین',
     children,
 }: LayoutProps) {
+    const { shopName } = useSettings();
+    const resolvedFooter = footerText || `© ${getCurrentPersianYear()} ${shopName} - ${footerSuffix}`;
+
     return (
         <div className="container">
             <header className="header">
                 <div>
                     <div className="logo-area">
                         <span className="logo-icon">💈</span>
-                        <h1>Amir Style Studio</h1>
+                        <h1>{shopName}</h1>
                     </div>
                     <p className="subtitle">{subtitle}</p>
                 </div>
@@ -79,7 +93,7 @@ export function Layout({
             <main className="main-content">{children}</main>
 
             <footer className="footer">
-                <p>{footerText}</p>
+                <p>{resolvedFooter}</p>
             </footer>
         </div>
     );

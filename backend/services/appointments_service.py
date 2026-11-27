@@ -1,9 +1,9 @@
 import logging
 from datetime import datetime, timedelta
-from config import get_cancellation_deadline_hours
 from schemas.appointments import parse_iranian_phone, parse_tracking_code
 from services import ServiceError, open_db_connection
 from services.booking_service import validate_query_date
+from services.settings_service import get_settings_from_conn
 from services.working_hours_service import DEFAULT_DURATION_MINUTES, minutes_to_time, time_to_minutes
 
 logger = logging.getLogger("barbershop.appointments")
@@ -56,9 +56,8 @@ def _format_appointment_row(row, services: list[dict]) -> dict:
     }
 
 
-def _evaluate_customer_cancellation(row) -> tuple[bool, str | None, str, int]:
-    """بررسی امکان لغو نوبت توسط مشتری بر اساس وضعیت و قانون R9 (مهلت پیش از شروع)"""
-    deadline_hours = get_cancellation_deadline_hours()
+def _evaluate_customer_cancellation(row, deadline_hours: int) -> tuple[bool, str | None, str, int]:
+    """بررسی امکان لغو نوبت توسط مشتری بر اساس وضعیت و مهلت داینامیک قانون R9"""
     apt_start = datetime.strptime(f"{row['date']} {row['time']}", "%Y-%m-%d %H:%M")
     deadline_dt = apt_start - timedelta(hours=deadline_hours)
     deadline_str = deadline_dt.strftime("%Y-%m-%d %H:%M")
@@ -137,13 +136,14 @@ def track_customer_appointment(phone: str, tracking_code: str) -> dict:
     conn = open_db_connection()
     try:
         row = _get_appointment_by_phone_and_code(conn, clean_phone, clean_code)
+        deadline_hours = get_settings_from_conn(conn)["cancellation_deadline_hours"]
         cursor = conn.cursor()
         services_by_apt = _fetch_services_map(cursor, [row["id"]])
         formatted = _format_appointment_row(row, services_by_apt.get(row["id"], []))
     finally:
         conn.close()
 
-    can_cancel, cancel_reason, deadline_str, deadline_hours = _evaluate_customer_cancellation(row)
+    can_cancel, cancel_reason, deadline_str, deadline_hours = _evaluate_customer_cancellation(row, deadline_hours)
     return {
         "status": "success",
         "appointment": {
@@ -163,7 +163,8 @@ def cancel_customer_appointment(phone: str, tracking_code: str) -> dict:
     conn = open_db_connection()
     try:
         row = _get_appointment_by_phone_and_code(conn, clean_phone, clean_code)
-        can_cancel, cancel_reason, _, _ = _evaluate_customer_cancellation(row)
+        deadline_hours = get_settings_from_conn(conn)["cancellation_deadline_hours"]
+        can_cancel, cancel_reason, _, _ = _evaluate_customer_cancellation(row, deadline_hours)
         if not can_cancel:
             raise ServiceError(cancel_reason or "امکان لغو این نوبت وجود ندارد.", status_code=400)
 

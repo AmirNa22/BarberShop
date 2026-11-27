@@ -9,12 +9,14 @@ import {
 } from '../../lib/api';
 import { formatPrice, normalizeDigits, toPersianDigits } from '../../lib/formatters';
 import { AlertBox, Button, Card, FieldError, Layout, StatusBadge } from '../../ui';
+import { useSettings } from '../settings/SettingsContext';
 import type { TrackAppointmentResponse, TrackedAppointment } from './types';
 
 const IR_PHONE_REGEX = /^09\d{9}$/;
 const TRACKING_CODE_REGEX = /^\d{6}$/;
 
 export function TrackAppointmentPage() {
+    const { shopName, cancellationDeadlineHours } = useSettings();
     const [searchParams] = useSearchParams();
     const initialPhone = searchParams.get('phone') || '';
     const initialCode = searchParams.get('code') || '';
@@ -31,8 +33,8 @@ export function TrackAppointmentPage() {
     const [appointment, setAppointment] = useState<TrackedAppointment | null>(null);
 
     useEffect(() => {
-        document.title = 'پیگیری و لغو نوبت | Amir Style Studio';
-    }, []);
+        document.title = `پیگیری و لغو نوبت | ${shopName}`;
+    }, [shopName]);
 
     const performLookup = useCallback(async (rawPhone: string, rawCode: string) => {
         const cleanPhone = normalizeDigits(rawPhone.trim());
@@ -157,7 +159,10 @@ export function TrackAppointmentPage() {
             <Card variant="form" as="section" id="track-section">
                 <div className="section-header">
                     <h2>پیگیری نوبت با کد ۶ رقمی</h2>
-                    <p>شماره موبایل و کد پیگیری ۶ رقمی خود را وارد کنید تا جزئیات نوبت شما نمایش داده شود.</p>
+                    <p>
+                        شماره موبایل و کد پیگیری ۶ رقمی خود را وارد کنید (امکان لغو آنلاین تا{' '}
+                        {toPersianDigits(cancellationDeadlineHours)} ساعت پیش از نوبت).
+                    </p>
                 </div>
 
                 <AlertBox id="track-alert" type={alert?.type ?? 'error'} message={alert?.message ?? null} />

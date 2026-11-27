@@ -4,8 +4,9 @@ from schemas.appointments import (
     normalize_digits,
     parse_iso_date,
 )
-from schemas.auth import AdminLoginRequest
+from schemas.auth import AdminAccountUpdateRequest, AdminLoginRequest
 from schemas.services import ServicePayload, ServiceStatusUpdate
+from schemas.settings import SettingsUpdateRequest
 from schemas.working_hours import (
     TimeOffCreateRequest,
     WorkingDayUpdate,
@@ -13,10 +14,12 @@ from schemas.working_hours import (
 )
 
 __all__ = [
+    "AdminAccountUpdateRequest",
     "AdminLoginRequest",
     "AppointmentCreate",
     "ServicePayload",
     "ServiceStatusUpdate",
+    "SettingsUpdateRequest",
     "TimeOffCreateRequest",
     "VALID_SLOTS",
     "WorkingDayUpdate",

@@ -14,6 +14,7 @@ import {
     toPersianDigits,
 } from '../../lib/formatters';
 import { AlertBox, Button, Card, FieldError, Layout } from '../../ui';
+import { useSettings } from '../settings/SettingsContext';
 import { BookingConfirmation } from './BookingConfirmation';
 import { SlotPicker } from './SlotPicker';
 import { useAvailableSlots } from './useAvailableSlots';
@@ -55,6 +56,7 @@ function formatDurationSummary(totalMinutes: number): string {
 }
 
 export function BookingPage() {
+    const { shopName } = useSettings();
     const [searchParams] = useSearchParams();
     const preselectedService = searchParams.get('service');
 
@@ -101,8 +103,8 @@ export function BookingPage() {
     } = useAvailableSlots(date, selectedServiceIds, slotsRefreshKey);
 
     useEffect(() => {
-        document.title = 'رزرو نوبت آنلاین | Amir Style Studio';
-    }, []);
+        document.title = `رزرو نوبت آنلاین | ${shopName}`;
+    }, [shopName]);
 
     // بارگذاری خدمات فعال و تیک زدن خودکار خدمت لینک‌شده از صفحه اصلی
     useEffect(() => {

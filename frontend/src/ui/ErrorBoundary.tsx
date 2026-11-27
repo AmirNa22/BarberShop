@@ -40,7 +40,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                         <div>
                             <div className="logo-area">
                                 <span className="logo-icon">💈</span>
-                                <h1>Amir Style Studio</h1>
+                                <h1>سامانه نوبت‌دهی آرایشگاه</h1>
                             </div>
                             <p className="subtitle">سامانه نوبت‌دهی آنلاین</p>
                         </div>
@@ -69,7 +69,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                     </main>
 
                     <footer className="footer">
-                        <p>© ۱۴۰۳ Amir Style Studio - سیستم نوبت‌دهی محلی</p>
+                        <p>سامانه نوبت‌دهی محلی</p>
                     </footer>
                 </div>
             );

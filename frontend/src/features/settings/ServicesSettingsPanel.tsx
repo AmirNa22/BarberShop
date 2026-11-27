@@ -7,17 +7,19 @@ import {
     type ApiErrorBody,
 } from '../../lib/api';
 import { formatPrice, normalizeDigits, toPersianDigits } from '../../lib/formatters';
-import { AlertBox, Button, Card, FieldError, Layout, StateMessage } from '../../ui';
-import { useAuth } from '../auth/AuthContext';
-import type { ServiceItem, ServiceMutationResponse } from './types';
+import { Button, Card, FieldError, StateMessage } from '../../ui';
+import type { ServiceItem, ServiceMutationResponse } from '../services/types';
 
 type ViewState = 'loading' | 'error' | 'empty' | 'ready';
 type ServiceField = 'name' | 'price' | 'duration';
 type ServiceFieldErrors = Partial<Record<ServiceField, string>>;
 
-export function AdminServicesPage() {
-    const { logout } = useAuth();
+interface ServicesSettingsPanelProps {
+    onAlert: (message: string, type?: 'success' | 'error') => void;
+    onClearAlert: () => void;
+}
 
+export function ServicesSettingsPanel({ onAlert, onClearAlert }: ServicesSettingsPanelProps) {
     const [services, setServices] = useState<ServiceItem[]>([]);
     const [viewState, setViewState] = useState<ViewState>('loading');
     const [loadErrorMsg, setLoadErrorMsg] = useState('⚠️ خطا در دریافت لیست خدمات از سرور.');
@@ -28,32 +30,10 @@ export function AdminServicesPage() {
     const [duration, setDuration] = useState('');
 
     const [fieldErrors, setFieldErrors] = useState<ServiceFieldErrors>({});
-    const [alert, setAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [busyId, setBusyId] = useState<number | null>(null);
 
-    const alertTimerRef = useRef<number | null>(null);
     const nameInputRef = useRef<HTMLInputElement>(null);
-
-    const showAlert = useCallback((message: string, type: 'success' | 'error' = 'success') => {
-        if (alertTimerRef.current !== null) {
-            window.clearTimeout(alertTimerRef.current);
-        }
-        setAlert({ type, message });
-        alertTimerRef.current = window.setTimeout(() => {
-            setAlert(null);
-            alertTimerRef.current = null;
-        }, 5000);
-    }, []);
-
-    useEffect(() => {
-        document.title = 'مدیریت خدمات | Amir Style Studio';
-        return () => {
-            if (alertTimerRef.current !== null) {
-                window.clearTimeout(alertTimerRef.current);
-            }
-        };
-    }, []);
 
     const fetchServices = useCallback(async () => {
         setViewState('loading');
@@ -64,9 +44,6 @@ export function AdminServicesPage() {
                 { auth: true }
             );
             if (!result.ok || !Array.isArray(result.data)) {
-                if (result.status >= 500) {
-                    throw new Error('مشکل موقتی در سرور پیش آمده است. لطفاً کمی بعد دوباره تلاش کنید.');
-                }
                 const parsed = extractApiErrors(
                     !Array.isArray(result.data) ? result.data : null,
                     'خطا در دریافت لیست خدمات'
@@ -138,13 +115,13 @@ export function AdminServicesPage() {
         setPrice(String(svc.price));
         setDuration(String(svc.duration));
         setFieldErrors({});
-        setAlert(null);
+        onClearAlert();
         nameInputRef.current?.focus();
     };
 
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        setAlert(null);
+        onClearAlert();
 
         const errors: ServiceFieldErrors = {};
         const nameErr = validateField('name', name, price, duration);
@@ -188,19 +165,19 @@ export function AdminServicesPage() {
                 if (parsed.fieldErrors.duration) nextErrors.duration = parsed.fieldErrors.duration;
                 if (Object.keys(nextErrors).length > 0) setFieldErrors(nextErrors);
                 if (result.status !== 422 || Object.keys(nextErrors).length === 0) {
-                    showAlert(`⚠️ ${parsed.message}`, 'error');
+                    onAlert(`⚠️ ${parsed.message}`, 'error');
                 }
                 return;
             }
 
-            showAlert(
+            onAlert(
                 result.data?.message || (isEdit ? 'خدمت با موفقیت ویرایش شد.' : 'خدمت جدید اضافه شد.'),
                 'success'
             );
             resetForm();
             await fetchServices();
         } catch (err) {
-            showAlert(
+            onAlert(
                 `⚠️ ${isNetworkError(err) ? NETWORK_ERROR_MESSAGE : 'خطای غیرمنتظره رخ داد.'}`,
                 'error'
             );
@@ -210,7 +187,6 @@ export function AdminServicesPage() {
     };
 
     const handleToggleStatus = async (svc: ServiceItem) => {
-        const nextState = !svc.is_active;
         setBusyId(svc.id);
         try {
             const result = await requestJson<ServiceMutationResponse & ApiErrorBody>(
@@ -218,7 +194,7 @@ export function AdminServicesPage() {
                 {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ is_active: nextState }),
+                    body: JSON.stringify({ is_active: !svc.is_active }),
                 },
                 { auth: true }
             );
@@ -226,7 +202,7 @@ export function AdminServicesPage() {
                 const parsed = extractApiErrors(result.data, 'خطا در تغییر وضعیت خدمت');
                 throw new Error(parsed.message);
             }
-            showAlert(result.data?.message || 'وضعیت خدمت به‌روزرسانی شد.', 'success');
+            onAlert(result.data?.message || 'وضعیت خدمت به‌روزرسانی شد.', 'success');
             await fetchServices();
         } catch (err) {
             const msg = isNetworkError(err)
@@ -234,7 +210,7 @@ export function AdminServicesPage() {
                 : err instanceof Error
                   ? err.message
                   : 'خطا در تغییر وضعیت';
-            showAlert(`⚠️ ${msg}`, 'error');
+            onAlert(`⚠️ ${msg}`, 'error');
         } finally {
             setBusyId(null);
         }
@@ -256,7 +232,7 @@ export function AdminServicesPage() {
                 throw new Error(parsed.message);
             }
             if (editingId === svc.id) resetForm();
-            showAlert(result.data?.message || 'خدمت با موفقیت حذف شد.', 'success');
+            onAlert(result.data?.message || 'خدمت با موفقیت حذف شد.', 'success');
             await fetchServices();
         } catch (err) {
             const msg = isNetworkError(err)
@@ -264,31 +240,18 @@ export function AdminServicesPage() {
                 : err instanceof Error
                   ? err.message
                   : 'خطا در حذف خدمت';
-            showAlert(`⚠️ ${msg}`, 'error');
+            onAlert(`⚠️ ${msg}`, 'error');
         } finally {
             setBusyId(null);
         }
     };
 
     return (
-        <Layout
-            subtitle="مدیریت خدمات، تعرفه‌ها و مدت‌زمان (ویژه صاحب‌کار)"
-            mode="inner"
-            navLinks={[
-                { to: '/', label: '← صفحه اصلی' },
-                { to: '/admin/appointments', label: '📋 مدیریت نوبت‌ها' },
-                { to: '/admin/working-hours', label: '⏰ ساعت کاری' },
-                { to: '/booking', label: '+ ثبت نوبت' },
-            ]}
-            onLogout={logout}
-            footerText="© ۱۴۰۳ Amir Style Studio - پنل مدیریت خدمات"
-        >
-            <AlertBox id="services-admin-alert" type={alert?.type ?? 'success'} message={alert?.message ?? null} />
-
+        <div className="space-y-6">
             <Card variant="form" as="section" id="service-form-section">
                 <div className="section-header" style={{ marginBottom: '20px' }}>
                     <h2>{editingId !== null ? 'ویرایش خدمت' : 'افزودن خدمت جدید'}</h2>
-                    <p>نام، قیمت به تومان و مدت‌زمان انجام خدمت (۵ تا ۴۸۰ دقیقه) را وارد کنید.</p>
+                    <p>نام، قیمت به تومان و مدت‌زمان انجام خدمت (۵ تا ۴۸۰ دقیقه) را مستقیماً تنظیم کنید.</p>
                 </div>
 
                 <form id="admin-service-form" noValidate onSubmit={handleSubmit}>
@@ -331,7 +294,7 @@ export function AdminServicesPage() {
                                 inputMode="numeric"
                                 dir="ltr"
                                 placeholder="مثال: 250000"
-                                className={fieldErrors.price ? 'input-error' : undefined}
+                                className={`form-control${fieldErrors.price ? ' input-error' : ''}`}
                                 value={price}
                                 onChange={(e) => {
                                     const val = e.target.value;
@@ -355,7 +318,7 @@ export function AdminServicesPage() {
                                 inputMode="numeric"
                                 dir="ltr"
                                 placeholder="مثال: 20"
-                                className={fieldErrors.duration ? 'input-error' : undefined}
+                                className={`form-control${fieldErrors.duration ? ' input-error' : ''}`}
                                 value={duration}
                                 onChange={(e) => {
                                     const val = e.target.value;
@@ -476,6 +439,6 @@ export function AdminServicesPage() {
                     </div>
                 )}
             </section>
-        </Layout>
+        </div>
     );
 }

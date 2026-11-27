@@ -106,8 +106,7 @@ npm.cmd run dev
 - **پیگیری و لغو نوبت با کد ۶ رقمی:** [http://127.0.0.1:3000/track](http://127.0.0.1:3000/track)
 - **ورود مدیر:** [http://127.0.0.1:3000/admin/login](http://127.0.0.1:3000/admin/login)
 - **پنل مدیریت نوبت‌های صاحب‌کار (نیازمند ورود):** [http://127.0.0.1:3000/admin/appointments](http://127.0.0.1:3000/admin/appointments)
-- **پنل مدیریت خدمات صاحب‌کار (نیازمند ورود):** [http://127.0.0.1:3000/admin/services](http://127.0.0.1:3000/admin/services)
-- **پنل ساعت کاری، تعطیلی و مرخصی (نیازمند ورود):** [http://127.0.0.1:3000/admin/working-hours](http://127.0.0.1:3000/admin/working-hours)
+- **پنل تنظیمات جامع (عمومی، ساعت کاری، خدمات و رمز ورود، نیازمند ورود):** [http://127.0.0.1:3000/admin/settings](http://127.0.0.1:3000/admin/settings)
 
 برای بررسی تایپ‌ها و ساخت نسخه نهایی (Production Build) فرانت‌اند:
 ```powershell
@@ -134,6 +133,9 @@ npm.cmd --prefix frontend run build
 | `POST / PUT` | `/api/appointments/<id>/cancel` | لغو نوبت و آزادسازی بازه زمانی طبق قانون R4 (نیازمند توکن مدیر) |
 | `GET / PUT` | `/api/admin/working-hours` | دریافت و ویرایش ساعات کاری ۷ روز هفته (نیازمند توکن مدیر) |
 | `GET / POST / DELETE` | `/api/admin/time-off` | مدیریت تعطیلات تاریخ خاص و مرخصی‌های ساعتی (نیازمند توکن مدیر) |
+| `GET` | `/api/settings/public` | دریافت تنظیمات عمومی (نام آرایشگاه و مهلت لغو مشتری) |
+| `GET / PUT` | `/api/admin/settings` | دریافت و ویرایش تنظیمات عمومی سامانه در دیتابیس (نیازمند توکن مدیر) |
+| `PUT` | `/api/admin/account` | تغییر موبایل و رمز عبور مدیر با اعتبارسنجی رمز فعلی (نیازمند توکن مدیر) |
 | `GET` | `/docs` | پنل تعاملی Swagger UI برای تست مستقیم APIها |
 
 ---

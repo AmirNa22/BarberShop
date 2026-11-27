@@ -31,6 +31,7 @@ interface AuthContextValue {
     isChecking: boolean;
     login: (phone: string, password: string) => Promise<void>;
     logout: () => void;
+    updateAdmin: (nextAdmin: AdminUser) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -42,6 +43,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const logout = useCallback(() => {
         clearAdminToken();
         setAdmin(null);
+    }, []);
+
+    const updateAdmin = useCallback((nextAdmin: AdminUser) => {
+        setAdmin(nextAdmin);
     }, []);
 
     useEffect(() => {
@@ -118,6 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 isChecking,
                 login,
                 logout,
+                updateAdmin,
             }}
         >
             {children}

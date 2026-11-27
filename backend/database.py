@@ -3,7 +3,12 @@ import os
 import secrets
 import sqlite3
 
-from config import MIGRATIONS_DIR, get_admin_seed_credentials
+from config import (
+    MIGRATIONS_DIR,
+    get_admin_seed_credentials,
+    get_cancellation_deadline_hours,
+    get_default_shop_name,
+)
 from security import hash_password
 
 logger = logging.getLogger("barbershop.database")
@@ -114,6 +119,20 @@ def seed_default_working_hours(conn: sqlite3.Connection) -> None:
     logger.info("برنامه پیش‌فرض ساعات کاری (شنبه تا پنج‌شنبه ۱۰-۲۰، جمعه تعطیل) ثبت شد.")
 
 
+def seed_default_settings(conn: sqlite3.Connection) -> None:
+    """مقداردهی پیش‌فرض تنظیمات عمومی (نام آرایشگاه و مهلت لغو مشتری) در صورت نبود رکورد"""
+    defaults = [
+        ("shop_name", get_default_shop_name()),
+        ("cancellation_deadline_hours", str(get_cancellation_deadline_hours())),
+    ]
+    cursor = conn.cursor()
+    cursor.executemany(
+        "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)",
+        defaults,
+    )
+    conn.commit()
+
+
 def init_db():
     """ساخت جداول پایه، اجرای migrationها و مقداردهی اولیه داده‌ها"""
     conn = get_db_connection()
@@ -168,6 +187,7 @@ def init_db():
         backfill_missing_tracking_codes(conn)
         seed_initial_admin(conn)
         seed_default_working_hours(conn)
+        seed_default_settings(conn)
     finally:
         conn.close()
 

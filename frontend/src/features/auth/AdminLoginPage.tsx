@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { normalizeDigits } from '../../lib/formatters';
 import { AlertBox, Button, Card, FieldError, Layout } from '../../ui';
+import { useSettings } from '../settings/SettingsContext';
 import { useAuth, type LoginError } from './AuthContext';
 
 type LoginField = 'phone' | 'password';
@@ -10,6 +11,7 @@ type LoginFieldErrors = Partial<Record<LoginField, string>>;
 const IR_PHONE_REGEX = /^09\d{9}$/;
 
 export function AdminLoginPage() {
+    const { shopName } = useSettings();
     const { isAuthenticated, isChecking, login } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
@@ -28,8 +30,8 @@ export function AdminLoginPage() {
     const passwordInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
-        document.title = 'ورود به پنل مدیریت | Amir Style Studio';
-    }, []);
+        document.title = `ورود به پنل مدیریت | ${shopName}`;
+    }, [shopName]);
 
     if (!isChecking && isAuthenticated) {
         return <Navigate to={fromPath} replace />;

@@ -69,3 +69,8 @@ def get_cancellation_deadline_hours() -> int:
         return hours if hours >= 0 else 2
     except ValueError:
         return 2
+
+
+def get_default_shop_name() -> str:
+    """نام پیش‌فرض آرایشگاه هنگام راه‌اندازی اولیه جدول تنظیمات"""
+    return os.getenv("DEFAULT_SHOP_NAME", "Amir Style Studio").strip() or "Amir Style Studio"

@@ -13,7 +13,8 @@
 | کار روی فرم رزرو چندخدمتی ۴ مرحله‌ای، فیلتر ساعت و قوانین `R5` تا `R8` | [features/booking.md](features/booking.md) | سناریوهای رزرو ۴ مرحله‌ای، کد پیگیری ۶ رقمی و قوانین `R1` تا `R8` |
 | کار روی صفحه پیگیری نوبت و لغو توسط مشتری با کد ۶ رقمی (`R9`) | [features/tracking.md](features/tracking.md) | سناریوها، مهلت لغو ۲ ساعته (`R9`) و APIهای `/api/appointments/track*` |
 | کار روی ورود مدیر، رمز هش‌شده و محافظت از مسیرهای پنل مدیریت | [features/auth.md](features/auth.md) | سناریوها، قوانین امنیتی و APIهای ورود (`login` و `me`) |
-| کار روی ساعات کاری هفته، تعطیلات خاص و مرخصی ساعتی (`R6` و `R7`) | [features/working-hours.md](features/working-hours.md) | سناریوها، هشدار تداخل و APIهای `working-hours` و `time-off` |
+| کار روی ساعت کاری هفته، تعطیلات خاص و مرخصی ساعتی (`R6` و `R7`) | [features/working-hours.md](features/working-hours.md) | سناریوها، هشدار تداخل و APIهای `working-hours` و `time-off` |
+| کار روی تنظیمات عمومی (نام، مهلت لغو) و تغییر موبایل/رمز مدیر | [features/settings.md](features/settings.md) | سناریوهای صفحه `/admin/settings`، اعتبارسنجی رمز فعلی و APIهای تنظیمات |
 | کار روی جدول نوبت‌های روزانه صاحب‌کار یا لغو نوبت (`R4`) | [features/appointments.md](features/appointments.md) | سناریوهای مشاهده و فیلتر نوبت‌ها، قانون `R4` و خطاهای لغو |
 | شناخت ساختار بخش‌های کد، دیتابیس و نحوه ارتباط فرانت و بک‌اند | [architecture/overview.md](architecture/overview.md) | لایه‌های فعلی سامانه و چرخه درخواست از مرورگر تا SQLite |
 | بررسی فهرست مشکلات شناسایی‌شده و تصمیم مهاجرت به React.js | [LEVEL2_BACKLOG.md](LEVEL2_BACKLOG.md) | بک‌لاگ ۹ موردی بازبینی پروژه و دلایل انتخاب React.js برای سطح ۲ |

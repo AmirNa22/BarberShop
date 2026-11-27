@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { requestJson } from '../../lib/api';
 import { Layout, StateMessage, StatusBar, type ServerConnectionState } from '../../ui';
+import { useSettings } from '../settings/SettingsContext';
 import { ServiceCard } from './ServiceCard';
 import type { HealthResponse, ServiceItem } from './types';
 
 export function ServicesPage() {
+    const { shopName } = useSettings();
     const [serverStatus, setServerStatus] = useState<ServerConnectionState>('loading');
     const [statusText, setStatusText] = useState<string>('در حال بررسی اتصال به سرور...');
 
@@ -60,10 +62,10 @@ export function ServicesPage() {
     }, []);
 
     useEffect(() => {
-        document.title = 'Amir Style Studio | سامانه نوبت‌دهی آنلاین';
+        document.title = `${shopName} | سامانه نوبت‌دهی آنلاین`;
         checkServerStatus();
         loadServices();
-    }, [checkServerStatus, loadServices]);
+    }, [checkServerStatus, loadServices, shopName]);
 
     const handleRetry = () => {
         checkServerStatus();
