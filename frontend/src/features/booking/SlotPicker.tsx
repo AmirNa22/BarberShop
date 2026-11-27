@@ -1,12 +1,13 @@
 import { toPersianDigits } from '../../lib/formatters';
-import { DEFAULT_SLOTS } from './constants';
 import type { SlotsStatus } from './useAvailableSlots';
 import type { SlotInfo } from './types';
 
 interface SlotPickerProps {
     status: SlotsStatus;
     slots: SlotInfo[];
+    totalDuration: number;
     closureReason?: string | null;
+    errorMessage?: string | null;
     selectedTime: string;
     onSelect: (time: string) => void;
 }
@@ -14,18 +15,26 @@ interface SlotPickerProps {
 export function SlotPicker({
     status,
     slots,
+    totalDuration,
     closureReason,
+    errorMessage,
     selectedTime,
     onSelect,
 }: SlotPickerProps) {
     return (
         <div id="slots-container" className="slots-grid">
+            {status === 'no-services' && (
+                <div className="slots-empty-notice">
+                    ابتدا حداقل یک خدمت را انتخاب کنید تا زمان‌های متناسب با مدت‌زمان آن نمایش داده شود.
+                </div>
+            )}
+
             {status === 'no-date' && (
-                <div className="slots-empty-notice">ابتدا تاریخ را انتخاب فرمایید.</div>
+                <div className="slots-empty-notice">ابتدا تاریخ حضور را انتخاب فرمایید.</div>
             )}
 
             {status === 'loading' && (
-                <div className="slots-loading">در حال بررسی ساعت‌های آزاد...</div>
+                <div className="slots-loading">در حال محاسبه ساعت‌های آزاد بر اساس مدت خدمات...</div>
             )}
 
             {status === 'closed' && (
@@ -36,48 +45,29 @@ export function SlotPicker({
 
             {status === 'full' && (
                 <div className="slots-empty-notice">
-                    متأسفانه برای این تاریخ تمامی نوبت‌ها رزرو شده است. لطفاً تاریخ دیگری را انتخاب فرمایید.
+                    متأسفانه در این تاریخ زمان خالی کافی برای مجموع مدت خدمات انتخاب‌شده ({toPersianDigits(totalDuration)} دقیقه) وجود ندارد. لطفاً تاریخ یا خدمات دیگری انتخاب فرمایید.
+                </div>
+            )}
+
+            {status === 'error' && (
+                <div className="slots-empty-notice text-[#c62828]">
+                    ⚠️ {errorMessage || 'خطا در برقراری ارتباط با سرور برای دریافت ساعت‌های آزاد.'}
                 </div>
             )}
 
             {status === 'ready' &&
-                slots.map((slot) =>
-                    slot.available ? (
-                        <button
-                            key={slot.time}
-                            type="button"
-                            className={`slot-btn${selectedTime === slot.time ? ' selected' : ''}`}
-                            data-time={slot.time}
-                            onClick={() => onSelect(slot.time)}
-                        >
-                            <span className="slot-time">{toPersianDigits(slot.time)}</span>
-                            <span className="slot-badge-free">آزاد</span>
-                        </button>
-                    ) : (
-                        <button
-                            key={slot.time}
-                            type="button"
-                            className="slot-btn disabled"
-                            data-time={slot.time}
-                            disabled
-                        >
-                            <span className="slot-time">{toPersianDigits(slot.time)}</span>
-                            <span className="slot-badge-taken">پر شده</span>
-                        </button>
-                    )
-                )}
-
-            {status === 'fallback' &&
-                DEFAULT_SLOTS.map((time) => (
+                slots.map((slot) => (
                     <button
-                        key={time}
+                        key={slot.time}
                         type="button"
-                        className={`slot-btn${selectedTime === time ? ' selected' : ''}`}
-                        data-time={time}
-                        onClick={() => onSelect(time)}
+                        className={`slot-btn${selectedTime === slot.time ? ' selected' : ''}`}
+                        data-time={slot.time}
+                        onClick={() => onSelect(slot.time)}
                     >
-                        <span className="slot-time">{toPersianDigits(time)}</span>
-                        <span className="slot-badge-free">انتخاب</span>
+                        <span className="slot-time">{toPersianDigits(slot.time)}</span>
+                        <span className="slot-badge-free">
+                            {slot.end_time ? `تا ${toPersianDigits(slot.end_time)}` : 'آزاد'}
+                        </span>
                     </button>
                 ))}
         </div>

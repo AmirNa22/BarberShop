@@ -125,14 +125,14 @@ def test_full_day_closure_and_hourly_leave_rules_r7(client, admin_headers):
     assert hourly_off.status_code == 201
     time_off_id = hourly_off.json()["time_off"]["id"]
 
-    wed_slots = {
-        s["time"]: s["available"]
+    wed_times = [
+        s["time"]
         for s in client.get("/api/available-slots", params={"date": wednesday_date}).json()["slots"]
-    }
-    assert wed_slots["13:30"] is True
-    assert wed_slots["14:00"] is False
-    assert wed_slots["15:30"] is False
-    assert wed_slots["16:00"] is True
+    ]
+    assert "13:30" in wed_times
+    assert "14:00" not in wed_times
+    assert "15:30" not in wed_times
+    assert "16:00" in wed_times
 
     leave_book = client.post(
         "/api/appointments",
@@ -163,11 +163,11 @@ def test_full_day_closure_and_hourly_leave_rules_r7(client, admin_headers):
     # حذف مرخصی باید ساعت‌های ۱۴ تا ۱۵:۳۰ را دوباره آزاد کند
     del_res = client.delete(f"/api/admin/time-off/{time_off_id}", headers=admin_headers)
     assert del_res.status_code == 200
-    wed_slots_after = {
-        s["time"]: s["available"]
+    wed_times_after = [
+        s["time"]
         for s in client.get("/api/available-slots", params={"date": wednesday_date}).json()["slots"]
-    }
-    assert wed_slots_after["14:30"] is True
+    ]
+    assert "14:30" in wed_times_after
 
 
 def test_time_off_warns_without_auto_cancelling_existing_appointments(client, admin_headers):

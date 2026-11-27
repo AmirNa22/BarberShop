@@ -84,6 +84,25 @@ def update_service(service_id: int, name: str, price: int, duration: int) -> dic
         )
         if old_name != name:
             cursor.execute(
+                "UPDATE appointment_services SET service_name = ? WHERE service_id = ?",
+                (name, service_id),
+            )
+            cursor.execute(
+                "SELECT DISTINCT appointment_id FROM appointment_services WHERE service_id = ?",
+                (service_id,),
+            )
+            linked_apt_ids = [r["appointment_id"] for r in cursor.fetchall()]
+            for apt_id in linked_apt_ids:
+                cursor.execute(
+                    "SELECT service_name FROM appointment_services WHERE appointment_id = ? ORDER BY id ASC",
+                    (apt_id,),
+                )
+                combined = " + ".join(r["service_name"] for r in cursor.fetchall())
+                cursor.execute(
+                    "UPDATE appointments SET service_name = ? WHERE id = ?",
+                    (combined, apt_id),
+                )
+            cursor.execute(
                 "UPDATE appointments SET service_name = ? WHERE service_name = ?",
                 (name, old_name),
             )
@@ -136,10 +155,15 @@ def delete_service(service_id: int) -> dict:
             raise ServiceError("خدمت مورد نظر یافت نشد.", status_code=404)
 
         cursor.execute(
+            "SELECT COUNT(*) FROM appointment_services WHERE service_id = ?",
+            (service_id,),
+        )
+        linked_count = cursor.fetchone()[0]
+        cursor.execute(
             "SELECT COUNT(*) FROM appointments WHERE service_name = ?",
             (existing["name"],),
         )
-        appointments_count = cursor.fetchone()[0]
+        appointments_count = linked_count + cursor.fetchone()[0]
         if appointments_count > 0:
             raise ServiceError(
                 "این خدمت دارای سابقه نوبت است و حذف نمی‌شود؛ فقط می‌توانید آن را غیرفعال کنید.",

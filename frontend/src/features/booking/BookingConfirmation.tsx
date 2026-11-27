@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { toPersianDigits } from '../../lib/formatters';
+import { formatPrice, toPersianDigits } from '../../lib/formatters';
 import { Button, Card } from '../../ui';
 import type { AppointmentSummary } from './types';
 
@@ -35,19 +35,37 @@ export function BookingConfirmation({ appointment, onBookAnother }: BookingConfi
                     </span>
                 </div>
                 <div className="summary-item">
-                    <span className="summary-label">نوع خدمت:</span>
+                    <span className="summary-label">خدمات انتخاب‌شده:</span>
                     <span id="summary-service" className="summary-value">
                         {appointment.service_name}
                     </span>
                 </div>
+                {appointment.duration !== undefined && (
+                    <div className="summary-item">
+                        <span className="summary-label">مدت کل نوبت:</span>
+                        <span id="summary-duration" className="summary-value">
+                            {toPersianDigits(appointment.duration)} دقیقه
+                        </span>
+                    </div>
+                )}
+                {appointment.total_price !== undefined && appointment.total_price > 0 && (
+                    <div className="summary-item">
+                        <span className="summary-label">هزینه کل:</span>
+                        <span id="summary-price" className="summary-value">
+                            {formatPrice(appointment.total_price)}
+                        </span>
+                    </div>
+                )}
                 <div className="summary-item">
                     <span className="summary-label">تاریخ رزرو:</span>
                     <span id="summary-date" className="summary-value">{appointment.date}</span>
                 </div>
                 <div className="summary-item">
-                    <span className="summary-label">ساعت حضور:</span>
+                    <span className="summary-label">بازه حضور:</span>
                     <span id="summary-time" className="summary-value highlight">
-                        {toPersianDigits(appointment.time)}
+                        {appointment.end_time
+                            ? `از ${toPersianDigits(appointment.time)} تا ${toPersianDigits(appointment.end_time)}`
+                            : toPersianDigits(appointment.time)}
                     </span>
                 </div>
             </div>

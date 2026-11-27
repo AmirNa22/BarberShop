@@ -1,4 +1,5 @@
 import logging
+from typing import Optional
 from fastapi import APIRouter, Query, status
 from fastapi.responses import JSONResponse
 from schemas.appointments import AppointmentCreate
@@ -9,11 +10,17 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-@router.get("/api/available-slots", summary="دریافت وضعیت اسلات‌های زمانی")
-def get_available_slots(date: str = Query(..., description="تاریخ مورد نظر به فرمت YYYY-MM-DD")):
-    """دریافت بازه‌های زمانی ۳۰ دقیقه‌ای و بررسی آزاد/پر بودن آن‌ها (قوانین R1 و R2)"""
+@router.get("/api/available-slots", summary="دریافت ساعت‌های شروع آزاد متناسب با مدت خدمات")
+def get_available_slots(
+    date: str = Query(..., description="تاریخ مورد نظر به فرمت YYYY-MM-DD"),
+    service_ids: Optional[list[str]] = Query(
+        default=None,
+        description="شناسه خدمات انتخاب‌شده (می‌تواند چندبار تکرار شود یا با کاما جدا گردد)",
+    ),
+):
+    """محاسبه ساعت‌های شروع ممکن برای مجموع مدت خدمات با رعایت قوانین R3 و R5 تا R8"""
     try:
-        return get_slots_availability(date)
+        return get_slots_availability(date, service_ids)
     except ServiceError:
         raise
     except Exception:
@@ -26,7 +33,7 @@ def get_available_slots(date: str = Query(..., description="تاریخ مورد 
 
 @router.post("/api/appointments", status_code=status.HTTP_201_CREATED, summary="ثبت نوبت جدید")
 def create_appointment(payload: AppointmentCreate):
-    """ثبت نوبت جدید با اعتبارسنجی قطعی قوانین R1 تا R3"""
+    """ثبت نوبت جدید با اعتبارسنجی قطعی قوانین R3 و R5 تا R8"""
     try:
         return create_new_appointment(payload)
     except ServiceError:

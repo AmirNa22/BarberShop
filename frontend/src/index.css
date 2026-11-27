@@ -573,6 +573,66 @@
         gap: 8px;
     }
 
+    .multi-service-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+        gap: 12px;
+    }
+
+    .service-option-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 14px;
+        background: #FFFFFF;
+        border: 1.5px solid rgba(20, 33, 61, 0.14);
+        border-radius: var(--radius-card);
+        cursor: pointer;
+        transition: all 0.2s ease;
+        margin-bottom: 0 !important;
+        font-weight: 400 !important;
+    }
+
+    .service-option-card:hover {
+        border-color: var(--color-coral);
+        background: #fff9f8;
+    }
+
+    .service-option-card.selected {
+        border-color: var(--color-coral);
+        background: #fff4f2;
+        box-shadow: 0 3px 12px rgba(255, 107, 91, 0.16);
+    }
+
+    .service-check-box {
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+        border: 1.5px solid rgba(20, 33, 61, 0.28);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.78rem;
+        font-weight: 800;
+        color: #FFFFFF;
+        background: #FFFFFF;
+        flex-shrink: 0;
+        transition: all 0.15s ease;
+    }
+
+    .service-check-box.checked {
+        background: var(--color-coral);
+        border-color: var(--color-coral);
+    }
+
+    .booking-summary-box {
+        margin-top: 12px;
+        padding: 14px 16px;
+        background: var(--bg-card-subtle);
+        border: 1px solid rgba(20, 33, 61, 0.12);
+        border-radius: var(--radius-btn);
+    }
+
     .slots-loading, .slots-empty-notice {
         grid-column: 1 / -1;
         padding: 16px;

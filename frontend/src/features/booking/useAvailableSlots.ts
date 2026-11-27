@@ -1,21 +1,47 @@
 import { useEffect, useState } from 'react';
 import { requestJson } from '../../lib/api';
-import type { SlotInfo, SlotsResponse } from './types';
+import type { SlotInfo, SlotsResponse, WorkingHoursRange } from './types';
 
-export type SlotsStatus = 'no-date' | 'loading' | 'ready' | 'closed' | 'full' | 'fallback';
+export type SlotsStatus =
+    | 'no-services'
+    | 'no-date'
+    | 'loading'
+    | 'ready'
+    | 'closed'
+    | 'full'
+    | 'error';
 
 /**
- * دریافت وضعیت اسلات‌های یک تاریخ از سرور با در نظر گرفتن تعطیلی روز و مرخصی‌ها.
+ * دریافت ساعت‌های شروع آزاد متناسب با مجموع مدت خدمات انتخاب‌شده، ساعات کاری، مرخصی و نوبت‌های فعال.
  */
-export function useAvailableSlots(date: string, refreshKey: number) {
+export function useAvailableSlots(
+    date: string,
+    serviceIds: number[],
+    refreshKey: number
+) {
     const [slots, setSlots] = useState<SlotInfo[]>([]);
-    const [status, setStatus] = useState<SlotsStatus>('loading');
+    const [status, setStatus] = useState<SlotsStatus>('no-services');
     const [closureReason, setClosureReason] = useState<string | null>(null);
+    const [workingHours, setWorkingHours] = useState<WorkingHoursRange | null>(null);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+    const serviceIdsKey = serviceIds.join(',');
 
     useEffect(() => {
+        if (!serviceIdsKey) {
+            setSlots([]);
+            setClosureReason(null);
+            setWorkingHours(null);
+            setErrorMessage(null);
+            setStatus('no-services');
+            return;
+        }
+
         if (!date) {
             setSlots([]);
             setClosureReason(null);
+            setWorkingHours(null);
+            setErrorMessage(null);
             setStatus('no-date');
             return;
         }
@@ -23,14 +49,23 @@ export function useAvailableSlots(date: string, refreshKey: number) {
         let cancelled = false;
         setStatus('loading');
         setClosureReason(null);
+        setErrorMessage(null);
 
         (async () => {
             try {
-                const result = await requestJson<SlotsResponse>(
-                    `/api/available-slots?date=${encodeURIComponent(date)}`
+                const params = new URLSearchParams({
+                    date,
+                    service_ids: serviceIdsKey,
+                });
+                const result = await requestJson<SlotsResponse & { message?: string }>(
+                    `/api/available-slots?${params.toString()}`
                 );
                 if (cancelled) return;
-                if (!result.ok || !result.data) throw new Error('خطا در دریافت وضعیت اسلات‌ها');
+                if (!result.ok || !result.data) {
+                    throw new Error(result.data?.message || 'خطا در دریافت وضعیت ساعت‌های آزاد');
+                }
+
+                setWorkingHours(result.data.working_hours ?? null);
 
                 if (result.data.is_closed) {
                     setSlots([]);
@@ -39,21 +74,27 @@ export function useAvailableSlots(date: string, refreshKey: number) {
                     return;
                 }
 
-                setSlots(result.data.slots);
-                const availableCount = result.data.slots.filter((s) => s.available).length;
-                setStatus(availableCount === 0 ? 'full' : 'ready');
-            } catch {
+                const availableSlots = (result.data.slots || []).filter((s) => s.available);
+                setSlots(availableSlots);
+                setStatus(availableSlots.length === 0 ? 'full' : 'ready');
+            } catch (err) {
                 if (cancelled) return;
                 setSlots([]);
                 setClosureReason(null);
-                setStatus('fallback');
+                setWorkingHours(null);
+                setErrorMessage(
+                    err instanceof Error && err.message
+                        ? err.message
+                        : 'خطا در برقراری ارتباط با سرور برای دریافت ساعت‌های آزاد.'
+                );
+                setStatus('error');
             }
         })();
 
         return () => {
             cancelled = true;
         };
-    }, [date, refreshKey]);
+    }, [date, serviceIdsKey, refreshKey]);
 
-    return { slots, status, closureReason };
+    return { slots, status, closureReason, workingHours, errorMessage };
 }

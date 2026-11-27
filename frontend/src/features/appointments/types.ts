@@ -5,6 +5,9 @@ export interface AppointmentItem {
     service_name: string;
     date: string;
     time: string;
+    end_time?: string;
+    duration?: number;
+    total_price?: number;
     status: 'active' | 'cancelled' | string;
     created_at?: string;
 }

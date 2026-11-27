@@ -12,15 +12,16 @@ def past_date_str(days_ago: int = 7) -> str:
     return (datetime.now() - timedelta(days=days_ago)).strftime("%Y-%m-%d")
 
 
-def test_get_available_slots_success_and_marks_booked_slot(client):
-    """حالت درست GET /api/available-slots: نمایش ۲۰ اسلات و تغییر وضعیت ساعت رزروشده"""
+def test_get_available_slots_success_and_filters_booked_slot(client):
+    """حالت درست GET /api/available-slots: تولید نقاط شروع ۱۵ دقیقه‌ای و حذف بازه‌های متداخل"""
     target_date = future_date_str()
 
     initial_res = client.get("/api/available-slots", params={"date": target_date})
     assert initial_res.status_code == 200
     body = initial_res.json()
     assert body["date"] == target_date
-    assert len(body["slots"]) == 20
+    # از ۱۰:۰۰ تا ۱۹:۳۰ با گام ۱۵ دقیقه (برای مدت پیش‌فرض ۳۰ دقیقه) = ۳۹ نقطه شروع
+    assert len(body["slots"]) == 39
     assert all(slot["available"] is True for slot in body["slots"])
 
     create_res = client.post(
@@ -37,9 +38,12 @@ def test_get_available_slots_success_and_marks_booked_slot(client):
 
     updated_res = client.get("/api/available-slots", params={"date": target_date})
     assert updated_res.status_code == 200
-    slots_by_time = {s["time"]: s["available"] for s in updated_res.json()["slots"]}
-    assert slots_by_time["11:00"] is False
-    assert slots_by_time["11:30"] is True
+    available_times = [s["time"] for s in updated_res.json()["slots"]]
+    assert "10:30" in available_times
+    assert "10:45" not in available_times
+    assert "11:00" not in available_times
+    assert "11:15" not in available_times
+    assert "11:30" in available_times
 
 
 def test_get_available_slots_empty_date_error(client):
@@ -123,8 +127,22 @@ def test_create_appointment_past_date_rejected_r3(client):
 
 
 def test_create_appointment_invalid_slot_rejected_r1(client):
-    """حالت خطا POST /api/appointments (قانون R1): رد کردن ساعت خارج از اسلات‌های ۳۰ دقیقه‌ای با کد 422"""
-    response = client.post(
+    """حالت خطا POST /api/appointments: رد کردن ساعت خارج از گام ۱۵ دقیقه‌ای با کد ۴۲۲ و خارج از ساعت کار با ۴۰۰"""
+    bad_step_res = client.post(
+        "/api/appointments",
+        json={
+            "name": "رضا حسینی",
+            "phone": "09127778899",
+            "service_name": "اصلاح مو",
+            "date": future_date_str(),
+            "time": "10:10",
+        },
+    )
+    assert bad_step_res.status_code == 422
+    assert bad_step_res.json()["status"] == "error"
+    assert "time" in bad_step_res.json()["errors"]
+
+    outside_hours_res = client.post(
         "/api/appointments",
         json={
             "name": "رضا حسینی",
@@ -134,10 +152,8 @@ def test_create_appointment_invalid_slot_rejected_r1(client):
             "time": "09:15",
         },
     )
-    assert response.status_code == 422
-    data = response.json()
-    assert data["status"] == "error"
-    assert "time" in data["errors"]
+    assert outside_hours_res.status_code == 400
+    assert "خارج از ساعات کاری" in outside_hours_res.json()["message"]
 
 
 def test_create_appointment_invalid_phone_or_short_name_error(client):

@@ -1,3 +1,4 @@
+import { formatPrice, toPersianDigits } from '../../lib/formatters';
 import { StatusBadge } from '../../ui';
 import type { AppointmentItem } from './types';
 
@@ -17,10 +18,11 @@ export function AppointmentsTable({
             <table className="appointments-table">
                 <thead>
                     <tr>
-                        <th>ساعت</th>
+                        <th>بازه زمانی</th>
                         <th>نام مشتری</th>
                         <th>شماره موبایل</th>
-                        <th>نوع خدمت</th>
+                        <th>خدمات</th>
+                        <th>مدت / مبلغ</th>
                         <th>وضعیت</th>
                         <th>عملیات</th>
                     </tr>
@@ -32,7 +34,11 @@ export function AppointmentsTable({
                         return (
                             <tr key={apt.id}>
                                 <td>
-                                    <span className="time-cell">{apt.time}</span>
+                                    <span className="time-cell">
+                                        {apt.end_time
+                                            ? `${apt.time} - ${apt.end_time}`
+                                            : apt.time}
+                                    </span>
                                 </td>
                                 <td className="customer-name-cell">
                                     <strong>{apt.name}</strong>
@@ -41,6 +47,14 @@ export function AppointmentsTable({
                                     <span dir="ltr">{apt.phone}</span>
                                 </td>
                                 <td>{apt.service_name}</td>
+                                <td>
+                                    <div className="text-xs text-[#475569]">
+                                        {apt.duration ? `${toPersianDigits(apt.duration)} دقیقه` : '۳۰ دقیقه'}
+                                        {apt.total_price && apt.total_price > 0
+                                            ? ` · ${formatPrice(apt.total_price)}`
+                                            : ''}
+                                    </div>
+                                </td>
                                 <td>
                                     <StatusBadge status={apt.status} />
                                 </td>

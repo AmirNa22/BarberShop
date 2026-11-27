@@ -1,12 +1,12 @@
 import { normalizeDigits } from '../../lib/formatters';
 
-export type BookingField = 'name' | 'phone' | 'service_name' | 'date' | 'time';
+export type BookingField = 'name' | 'phone' | 'service_ids' | 'date' | 'time';
 export type BookingFieldErrors = Partial<Record<BookingField, string>>;
 
 export interface BookingFormValues {
     name: string;
     phone: string;
-    service_name: string;
+    service_ids: number[];
     date: string;
     time: string;
 }
@@ -45,8 +45,10 @@ export function validateBookingField(
             }
             return undefined;
         }
-        case 'service_name': {
-            if (!values.service_name.trim()) return 'لطفاً نوع خدمت مورد نظر خود را انتخاب کنید.';
+        case 'service_ids': {
+            if (!values.service_ids || values.service_ids.length === 0) {
+                return 'لطفاً حداقل یک خدمت را انتخاب کنید.';
+            }
             return undefined;
         }
         case 'date': {
@@ -68,7 +70,7 @@ export function validateBookingField(
 
 export function validateBookingForm(values: BookingFormValues): BookingFieldErrors {
     const errors: BookingFieldErrors = {};
-    const fields: BookingField[] = ['name', 'phone', 'service_name', 'date', 'time'];
+    const fields: BookingField[] = ['service_ids', 'date', 'time', 'name', 'phone'];
     for (const field of fields) {
         const msg = validateBookingField(field, values);
         if (msg) errors[field] = msg;

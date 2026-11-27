@@ -15,7 +15,8 @@ PERSIAN_DAY_NAMES = [
     "جمعه",
 ]
 
-SLOT_MINUTES = 30
+SLOT_MINUTES = 15
+DEFAULT_DURATION_MINUTES = 30
 
 
 def get_persian_day_of_week(date_str: str) -> int:
@@ -33,17 +34,27 @@ def minutes_to_time(total_minutes: int) -> str:
     return f"{total_minutes // 60:02d}:{total_minutes % 60:02d}"
 
 
-def generate_slots_for_window(start_time: str, end_time: str) -> list[str]:
-    """تولید تمام اسلات‌های ۳۰ دقیقه‌ای که به‌طور کامل داخل [start_time, end_time] جا می‌شوند"""
+def generate_slot_grid(start_time: str, end_time: str) -> list[int]:
+    """تولید نقاط شروع ۱۵ دقیقه‌ای (:00، :15، :30، :45) که درون [start_time, end_time) قرار دارند"""
     start_mins = time_to_minutes(start_time)
     end_mins = time_to_minutes(end_time)
-    slots: list[str] = []
-    # تراز کردن شروع روی مضرب ۳۰ دقیقه در صورت نیاز
-    cur = start_mins
-    while cur + SLOT_MINUTES <= end_mins:
-        slots.append(minutes_to_time(cur))
+    # گرد کردن رو به بالا به اولین مضرب ۱۵ دقیقه
+    cur = ((start_mins + SLOT_MINUTES - 1) // SLOT_MINUTES) * SLOT_MINUTES
+    points: list[int] = []
+    while cur < end_mins:
+        points.append(cur)
         cur += SLOT_MINUTES
-    return slots
+    return points
+
+
+def generate_slots_for_window(start_time: str, end_time: str) -> list[str]:
+    """تولید تمام نقاط شروع ۱۵ دقیقه‌ای که حداقل ۱۵ دقیقه تا پایان بازه [start_time, end_time] جا دارند"""
+    end_mins = time_to_minutes(end_time)
+    return [
+        minutes_to_time(cur)
+        for cur in generate_slot_grid(start_time, end_time)
+        if cur + SLOT_MINUTES <= end_mins
+    ]
 
 
 def intervals_overlap(a_start: int, a_end: int, b_start: int, b_end: int) -> bool:
@@ -82,6 +93,9 @@ def get_date_schedule(conn, date_str: str) -> dict:
             "day_name": day_name,
             "is_closed": True,
             "closure_reason": f"روزهای {day_name} تعطیل است.",
+            "start_time": None,
+            "end_time": None,
+            "leave_ranges": [],
             "day_slots": [],
             "blocked_by_leave": set(),
         }
@@ -93,6 +107,9 @@ def get_date_schedule(conn, date_str: str) -> dict:
             "day_name": day_name,
             "is_closed": True,
             "closure_reason": f"این تاریخ تعطیل اعلام شده است{reason_suffix}.",
+            "start_time": None,
+            "end_time": None,
+            "leave_ranges": [],
             "day_slots": [],
             "blocked_by_leave": set(),
         }
@@ -116,30 +133,52 @@ def get_date_schedule(conn, date_str: str) -> dict:
         "day_name": day_name,
         "is_closed": False,
         "closure_reason": None,
+        "start_time": start_time,
+        "end_time": end_time,
+        "leave_ranges": leave_ranges,
         "day_slots": day_slots,
         "blocked_by_leave": blocked_by_leave,
     }
 
 
-def validate_slot_for_booking(conn, date_str: str, time_str: str) -> None:
-    """اعتبارسنجی قانون R6 و R7 پیش از ثبت نوبت در یک تاریخ و ساعت"""
+def validate_interval_for_booking(conn, date_str: str, time_str: str, duration_minutes: int) -> dict:
+    """اعتبارسنجی بازه کامل نوبت [start, start + duration) در برابر قوانین R6 و R7"""
     schedule = get_date_schedule(conn, date_str)
     if schedule["is_closed"]:
         raise ServiceError(schedule["closure_reason"], status_code=400, field="time")
 
-    if time_str in schedule["blocked_by_leave"]:
-        raise ServiceError(
-            "این ساعت در بازه مرخصی آرایشگر قرار دارد و امکان رزرو آن وجود ندارد.",
-            status_code=400,
-            field="time",
-        )
+    start_mins = time_to_minutes(time_str)
+    end_mins = start_mins + duration_minutes
+    work_start = time_to_minutes(schedule["start_time"])
+    work_end = time_to_minutes(schedule["end_time"])
 
-    if time_str not in schedule["day_slots"]:
+    if start_mins < work_start or start_mins >= work_end:
         raise ServiceError(
             "ساعت انتخابی خارج از ساعات کاری این روز است.",
             status_code=400,
             field="time",
         )
+
+    if end_mins > work_end:
+        raise ServiceError(
+            f"مدت‌زمان خدمات انتخاب‌شده ({duration_minutes} دقیقه) از ساعت پایان کاری این روز ({schedule['end_time']}) عبور می‌کند.",
+            status_code=400,
+            field="time",
+        )
+
+    if any(intervals_overlap(start_mins, end_mins, l_start, l_end) for l_start, l_end in schedule["leave_ranges"]):
+        raise ServiceError(
+            "بازه زمانی این نوبت با ساعت مرخصی آرایشگر تداخل دارد و امکان رزرو وجود ندارد.",
+            status_code=400,
+            field="time",
+        )
+
+    return schedule
+
+
+def validate_slot_for_booking(conn, date_str: str, time_str: str) -> None:
+    """اعتبارسنجی قانون R6 و R7 برای یک اسلات پیش‌فرض ۳۰ دقیقه‌ای"""
+    validate_interval_for_booking(conn, date_str, time_str, DEFAULT_DURATION_MINUTES)
 
 
 def _format_affected(rows) -> list[dict]:
@@ -209,10 +248,10 @@ def update_working_hours(payload: WorkingHoursUpdateRequest) -> dict:
             )
         conn.commit()
 
-        # بررسی نوبت‌های فعال آینده روی روزهای تغییریافته
+        # بررسی نوبت‌های فعال آینده روی روزهای تغییریافته (با در نظر گرفتن مدت واقعی هر نوبت)
         updated_by_day = {d.day_of_week: d for d in payload.days}
         cursor.execute(
-            "SELECT id, name, date, time, service_name FROM appointments WHERE status = 'active' AND date >= ? ORDER BY date ASC, time ASC",
+            "SELECT id, name, date, time, service_name, duration FROM appointments WHERE status = 'active' AND date >= ? ORDER BY date ASC, time ASC",
             (today_str,),
         )
         for apt in cursor.fetchall():
@@ -223,8 +262,11 @@ def update_working_hours(payload: WorkingHoursUpdateRequest) -> dict:
             if rule.is_closed:
                 affected_rows.append(apt)
             else:
-                valid_slots = set(generate_slots_for_window(rule.start_time, rule.end_time))
-                if apt["time"] not in valid_slots:
+                apt_start = time_to_minutes(apt["time"])
+                apt_end = apt_start + (apt["duration"] or DEFAULT_DURATION_MINUTES)
+                wh_start = time_to_minutes(rule.start_time)
+                wh_end = time_to_minutes(rule.end_time)
+                if apt_start < wh_start or apt_end > wh_end:
                     affected_rows.append(apt)
     finally:
         conn.close()
@@ -288,7 +330,7 @@ def create_time_off(payload: TimeOffCreateRequest) -> dict:
         new_id = cursor.lastrowid
 
         cursor.execute(
-            "SELECT id, name, date, time, service_name FROM appointments WHERE status = 'active' AND date = ? ORDER BY time ASC",
+            "SELECT id, name, date, time, service_name, duration FROM appointments WHERE status = 'active' AND date = ? ORDER BY time ASC",
             (payload.date,),
         )
         day_apts = cursor.fetchall()
@@ -303,7 +345,7 @@ def create_time_off(payload: TimeOffCreateRequest) -> dict:
                 for apt in day_apts
                 if intervals_overlap(
                     time_to_minutes(apt["time"]),
-                    time_to_minutes(apt["time"]) + SLOT_MINUTES,
+                    time_to_minutes(apt["time"]) + (apt["duration"] or DEFAULT_DURATION_MINUTES),
                     l_start,
                     l_end,
                 )
