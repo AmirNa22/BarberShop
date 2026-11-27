@@ -9,12 +9,15 @@
 ```text
 BarberShop/
 ├── backend/                  # کدهای سرور (Python + FastAPI)
-│   ├── app.py                # نقطه ورود FastAPI، CORS، هندلر خطا و اتصال Routerها
+│   ├── app.py                # نقطه ورود FastAPI، CORS محدودشده، ثبت لاگ درخواست‌ها و اتصال Routerها
+│   ├── config.py             # تنظیمات متمرکز (مبدأهای مجاز CORS و مسیر فایل لاگ)
+│   ├── logging_config.py     # راه‌اندازی لاگر استاندارد پایتون با فایل چرخشی
 │   ├── database.py           # ساخت جداول پایگاه‌داده و مقداردهی اولیه خدمات
 │   ├── routers/              # لایه دریافت درخواست HTTP و بازگرداندن پاسخ JSON
 │   ├── services/             # منطق کسب‌وکار مستقل از HTTP و قوانین R1 تا R4
 │   ├── schemas/              # مدل‌های Pydantic و اعتبارسنجی ورودی‌ها
-│   ├── tests/                # تست‌های خودکار Pytest برای قفل کردن رفتار APIها
+│   ├── tests/                # تست‌های خودکار Pytest برای قفل کردن رفتار APIها و پایداری
+│   ├── logs/                 # فایل‌های لاگ محلی سرور (نادیده گرفته‌شده در گیت)
 │   ├── barbershop.db         # فایل پایگاه‌داده محلی SQLite (نادیده گرفته‌شده در گیت)
 │   └── requirements.txt      # وابستگی‌های پایتون (FastAPI, Uvicorn, Pydantic, Pytest, HTTPX)
 ├── frontend/                 # رابط کاربری (React + Vite + TypeScript + Tailwind CSS)

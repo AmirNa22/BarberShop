@@ -10,6 +10,9 @@ export function ServicesPage() {
 
     const [services, setServices] = useState<ServiceItem[]>([]);
     const [servicesState, setServicesState] = useState<'loading' | 'error' | 'ready'>('loading');
+    const [servicesErrorMsg, setServicesErrorMsg] = useState<string>(
+        '⚠️ خطا در دریافت خدمات از سرور. لطفاً از روشن بودن بک‌اند اطمینان حاصل کنید.'
+    );
 
     // شمارنده درخواست: پاسخ درخواست‌های قدیمی‌تر نادیده گرفته می‌شود
     const statusRequestId = useRef(0);
@@ -39,12 +42,19 @@ export function ServicesPage() {
             const result = await requestJson<ServiceItem[]>('/api/services');
             if (id !== servicesRequestId.current) return;
             if (!result.ok || !Array.isArray(result.data)) {
-                throw new Error(`خطای دریافت خدمات: ${result.status}`);
+                if (result.status >= 500) {
+                    setServicesErrorMsg('⚠️ مشکل موقتی در سرور پیش آمده است. لطفاً کمی بعد دوباره تلاش کنید.');
+                } else {
+                    setServicesErrorMsg('⚠️ خطا در دریافت خدمات از سرور. لطفاً از روشن بودن بک‌اند اطمینان حاصل کنید.');
+                }
+                setServicesState('error');
+                return;
             }
             setServices(result.data);
             setServicesState('ready');
         } catch {
             if (id !== servicesRequestId.current) return;
+            setServicesErrorMsg('⚠️ خطا در دریافت خدمات از سرور. لطفاً از روشن بودن بک‌اند اطمینان حاصل کنید.');
             setServicesState('error');
         }
     }, []);
@@ -82,7 +92,7 @@ export function ServicesPage() {
                     <StateMessage
                         id="services-error"
                         state="error"
-                        message="⚠️ خطا در دریافت خدمات از سرور. لطفاً از روشن بودن بک‌اند اطمینان حاصل کنید."
+                        message={servicesErrorMsg}
                         retryLabel="تلاش مجدد"
                         onRetry={handleRetry}
                     />

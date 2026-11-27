@@ -53,6 +53,10 @@ backend/barbershop.db
 Thumbs.db
 desktop.ini
 
+# Logs
+backend/logs/
+*.log
+
 # IDE and Editor configurations
 .vscode/
 .idea/

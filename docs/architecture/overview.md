@@ -11,7 +11,7 @@
 ### ۱.۱. فرانت‌اند (`frontend/`)
 - ساخته‌شده با **React + Vite + TypeScript + Tailwind CSS** و مسیریابی با **React Router**.
 - ساختار پوشه‌ها بر پایه جداسازی اجزای عمومی و فیچرها طراحی شده است:
-  - `frontend/src/ui/`: اجزای عمومی و قابل استفاده مجدد شامل `Layout`، `Card`، `Button`، `AlertBox`، `StateMessage`، `StatusBadge` و `StatusBar`.
+  - `frontend/src/ui/`: اجزای عمومی و قابل استفاده مجدد شامل `Layout`، `Card`، `Button`، `AlertBox`، `FieldError`، `StateMessage`، `StatusBadge`، `StatusBar` و `ErrorBoundary` (صفحه خطای سراسری برای جلوگیری از سفید شدن صفحه در خطاهای غیرمنتظره).
   - `frontend/src/features/`: منطق و صفحات هر فیچر به صورت مستقل:
     - `services/`: صفحه اصلی و ویترین کارت‌های خدمات (`/`)
     - `booking/`: فرم رزرو، انتخاب تاریخ، دکمه‌های اسلات ۳۰ دقیقه‌ای و کارت تأییدیه (`/booking`)
@@ -22,7 +22,8 @@
 ### ۱.۲. بک‌اند (`backend/`)
 - ساخته‌شده با زبان Python و فریمورک **FastAPI** که توسط سرور `Uvicorn` روی آدرس محلی `127.0.0.1` و پورت `5000` اجرا می‌شود.
 - کدهای بک‌اند به لایه‌های مجزا تفکیک شده‌اند:
-  - `backend/app.py`: نقطه ورود سرور، تنظیم CORS، مدیریت یکپارچه خطاها، اتصال Routerها و ارائه مستندات خودکار Swagger UI در `/docs`.
+  - `backend/app.py`: نقطه ورود سرور، محدودسازی CORS به مبدأهای مجاز، Middleware ثبت درخواست‌ها، مدیریت یکپارچه خطاها، اتصال Routerها و ارائه مستندات خودکار Swagger UI در `/docs`.
+  - `backend/config.py` و `backend/logging_config.py`: تنظیمات متمرکز (مبدأهای مجاز CORS و مسیر لاگ) و راه‌اندازی لاگر استاندارد پایتون (`RotatingFileHandler` در `backend/logs/app.log` برای درخواست‌ها، ثبت/لغو نوبت و خطاهای ۵۰۰).
   - `backend/routers/`: دریافت درخواست‌های HTTP و بازگرداندن پاسخ‌های JSON (`services_router`، `booking_router`، `appointments_router`).
   - `backend/services/`: منطق کسب‌وکار مستقل از HTTP و اجرای قوانین `R1` تا `R4` (`services_service`، `booking_service`، `appointments_service`).
   - `backend/schemas/`: مدل‌های Pydantic و اعتبارسنجی ساختار ورودی‌ها (`appointments.py`).

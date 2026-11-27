@@ -1,19 +1,25 @@
+import logging
 import os
 import sys
+import time
 
 # افزودن مسیر پوشه backend به sys.path جهت امکان اجرای منعطف از ریشه یا داخل backend
 current_dir = os.path.dirname(os.path.abspath(__file__))
 if current_dir not in sys.path:
     sys.path.insert(0, current_dir)
 
-from fastapi import FastAPI, status
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from config import ALLOWED_HEADERS, ALLOWED_METHODS, ALLOWED_ORIGINS
 from database import get_db_connection, init_db
+from logging_config import setup_logging
 from routers import appointments_router, booking_router, services_router
 from services import ServiceError
+
+logger = setup_logging()
 
 # مقداردهی اولیه دیتابیس
 init_db()
@@ -24,14 +30,53 @@ app = FastAPI(
     version="2.0.0",
 )
 
-# فعال‌سازی CORS برای برقراری ارتباط با فرانت‌اند
+# محدودسازی CORS به آدرس‌های مجاز فرانت‌اند
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=ALLOWED_METHODS,
+    allow_headers=ALLOWED_HEADERS,
 )
+
+
+@app.middleware("http")
+async def log_http_requests(request: Request, call_next):
+    """ثبت لاگ تمام درخواست‌های ورودی همراه با کد وضعیت و زمان پردازش"""
+    start = time.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        duration_ms = (time.perf_counter() - start) * 1000
+        logger.exception(
+            "Unhandled error | %s %s | %.1fms",
+            request.method,
+            request.url.path,
+            duration_ms,
+        )
+        return JSONResponse(
+            status_code=500,
+            content={"status": "error", "message": "مشکل موقتی در سرور پیش آمده است. لطفاً کمی بعد دوباره تلاش کنید."},
+        )
+
+    duration_ms = (time.perf_counter() - start) * 1000
+    if response.status_code >= 500:
+        logger.error(
+            "HTTP %s | %s %s | %.1fms",
+            response.status_code,
+            request.method,
+            request.url.path,
+            duration_ms,
+        )
+    else:
+        logger.info(
+            "HTTP %s | %s %s | %.1fms",
+            response.status_code,
+            request.method,
+            request.url.path,
+            duration_ms,
+        )
+    return response
 
 
 def _translate_pydantic_message(err: dict) -> str:
@@ -85,6 +130,8 @@ async def value_error_handler(request, exc: ValueError):
 
 @app.exception_handler(ServiceError)
 async def service_error_handler(request, exc: ServiceError):
+    if exc.status_code >= 500:
+        logger.error("ServiceError %s | %s", exc.status_code, exc.message)
     content: dict = {"status": "error", "message": exc.message}
     if exc.field:
         content["errors"] = {exc.field: exc.message}

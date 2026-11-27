@@ -1,6 +1,7 @@
 export { AlertBox } from './AlertBox';
 export { Button } from './Button';
 export { Card } from './Card';
+export { ErrorBoundary } from './ErrorBoundary';
 export { FieldError } from './FieldError';
 export { Layout } from './Layout';
 export { StateMessage } from './StateMessage';

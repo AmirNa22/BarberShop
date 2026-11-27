@@ -55,6 +55,9 @@ export function AppointmentsPage() {
             if (reqId !== fetchRequestId.current) return;
 
             if (!result.ok || !Array.isArray(result.data)) {
+                if (result.status >= 500) {
+                    throw new Error('مشکل موقتی در سرور پیش آمده است. لطفاً کمی بعد دوباره تلاش کنید.');
+                }
                 const errMsg =
                     !Array.isArray(result.data) && result.data?.message
                         ? result.data.message

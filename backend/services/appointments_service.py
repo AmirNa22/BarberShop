@@ -1,5 +1,8 @@
+import logging
 from services import ServiceError, open_db_connection
 from services.booking_service import validate_query_date
+
+logger = logging.getLogger("barbershop.appointments")
 
 
 def list_appointments_by_date(date: str) -> list[dict]:
@@ -60,6 +63,13 @@ def cancel_appointment_by_id(appointment_id: int) -> dict:
         conn.commit()
     finally:
         conn.close()
+
+    logger.info(
+        "نوبت لغو شد | id=%s date=%s time=%s",
+        appointment_id,
+        appointment["date"],
+        appointment["time"],
+    )
 
     return {
         "status": "success",

@@ -1,6 +1,9 @@
+import logging
 from datetime import datetime
 from schemas.appointments import AppointmentCreate, VALID_SLOTS, parse_iso_date
 from services import ServiceError, open_db_connection
+
+logger = logging.getLogger("barbershop.booking")
 
 
 def validate_query_date(date: str) -> str:
@@ -90,6 +93,14 @@ def create_new_appointment(payload: AppointmentCreate) -> dict:
         appointment_id = cursor.lastrowid
     finally:
         conn.close()
+
+    logger.info(
+        "نوبت جدید ثبت شد | id=%s date=%s time=%s service=%s",
+        appointment_id,
+        payload.date,
+        payload.time,
+        payload.service_name,
+    )
 
     return {
         "status": "success",
