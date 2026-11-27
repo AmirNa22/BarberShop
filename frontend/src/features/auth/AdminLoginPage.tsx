@@ -89,6 +89,14 @@ export function AdminLoginPage() {
         }
     };
 
+    const getInputClassName = (hasError: boolean) =>
+        [
+            'form-control w-full px-4 py-3 text-[0.95rem] bg-white border-[1.5px] rounded-[10px] text-[#14213D] outline-none transition-all duration-200',
+            hasError ? 'input-error' : '',
+        ]
+            .filter(Boolean)
+            .join(' ');
+
     return (
         <Layout
             subtitle="ورود امن به پنل مدیریت صاحب آرایشگاه"
@@ -122,7 +130,7 @@ export function AdminLoginPage() {
                             maxLength={11}
                             dir="ltr"
                             placeholder="مثال: 09123456789"
-                            className={fieldErrors.phone ? 'input-error' : undefined}
+                            className={getInputClassName(Boolean(fieldErrors.phone))}
                             aria-invalid={Boolean(fieldErrors.phone)}
                             value={phone}
                             onChange={(e) => {
@@ -150,7 +158,7 @@ export function AdminLoginPage() {
                             name="password"
                             dir="ltr"
                             placeholder="رمز عبور پنل مدیریت"
-                            className={fieldErrors.password ? 'input-error' : undefined}
+                            className={getInputClassName(Boolean(fieldErrors.password))}
                             aria-invalid={Boolean(fieldErrors.password)}
                             value={password}
                             onChange={(e) => {
