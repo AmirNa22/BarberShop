@@ -32,8 +32,17 @@ import type {
 import type { ServiceItem } from '../services/types';
 
 type ServicesLoadState = 'loading' | 'ready' | 'error';
+type BookingStep = 1 | 2 | 3 | 4;
+
+const STEPS: { id: BookingStep; title: string }[] = [
+    { id: 1, title: 'انتخاب خدمت‌ها' },
+    { id: 2, title: 'انتخاب روز و زمان' },
+    { id: 3, title: 'نام و موبایل' },
+    { id: 4, title: 'تأیید نهایی' },
+];
 
 function formatDurationSummary(totalMinutes: number): string {
+    if (totalMinutes <= 0) return '۰ دقیقه';
     if (totalMinutes < 60) {
         return `${toPersianDigits(totalMinutes)} دقیقه`;
     }
@@ -52,6 +61,7 @@ export function BookingPage() {
     const [services, setServices] = useState<ServiceItem[]>([]);
     const [servicesState, setServicesState] = useState<ServicesLoadState>('loading');
 
+    const [step, setStep] = useState<BookingStep>(1);
     const [selectedServiceIds, setSelectedServiceIds] = useState<number[]>([]);
     const [date, setDate] = useState<string>(getTodayDateString());
     const [time, setTime] = useState('');
@@ -64,8 +74,6 @@ export function BookingPage() {
     const [submitting, setSubmitting] = useState(false);
     const [appointment, setAppointment] = useState<AppointmentSummary | null>(null);
 
-    const servicesBoxRef = useRef<HTMLDivElement>(null);
-    const slotsRef = useRef<HTMLDivElement>(null);
     const errorRef = useRef<HTMLDivElement>(null);
     const nameInputRef = useRef<HTMLInputElement>(null);
     const phoneInputRef = useRef<HTMLInputElement>(null);
@@ -96,7 +104,7 @@ export function BookingPage() {
         document.title = 'رزرو نوبت آنلاین | Amir Style Studio';
     }, []);
 
-    // بارگذاری لیست خدمات فعال و انتخاب خودکار خدمت پیشنهادی از آدرس (?service=...)
+    // بارگذاری خدمات فعال و تیک زدن خودکار خدمت لینک‌شده از صفحه اصلی
     useEffect(() => {
         let cancelled = false;
         (async () => {
@@ -127,7 +135,7 @@ export function BookingPage() {
         };
     }, [preselectedService]);
 
-    // اگر ساعت انتخاب‌شده پس از فیلتر شدن دیگر در اسلات‌های مجاز نبود، پاک شود
+    // اگر ساعت انتخاب‌شده پس از فیلتر شدن دیگر معتبر نباشد، پاک شود
     useEffect(() => {
         if (!time) return;
         if (slotsStatus === 'ready' && !slots.some((s) => s.time === time)) {
@@ -167,20 +175,6 @@ export function BookingPage() {
         });
     };
 
-    const focusFirstError = (errors: BookingFieldErrors) => {
-        if (errors.service_ids) {
-            servicesBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        } else if (errors.date) {
-            dateInputRef.current?.focus();
-        } else if (errors.time) {
-            slotsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        } else if (errors.name) {
-            nameInputRef.current?.focus();
-        } else if (errors.phone) {
-            phoneInputRef.current?.focus();
-        }
-    };
-
     const toggleService = (serviceId: number) => {
         const nextIds = selectedServiceIds.includes(serviceId)
             ? selectedServiceIds.filter((id) => id !== serviceId)
@@ -189,8 +183,7 @@ export function BookingPage() {
         setSelectedServiceIds(nextIds);
         setTime('');
         setFormError(null);
-        const nextValues = currentValues({ service_ids: nextIds, time: '' });
-        clearOrUpdateFieldError('service_ids', nextValues);
+        clearOrUpdateFieldError('service_ids', currentValues({ service_ids: nextIds, time: '' }));
         if (fieldErrors.time) {
             setFieldErrors((prev) => {
                 const next = { ...prev };
@@ -204,8 +197,7 @@ export function BookingPage() {
         setDate(value);
         setTime('');
         setFormError(null);
-        const nextValues = currentValues({ date: value, time: '' });
-        clearOrUpdateFieldError('date', nextValues);
+        clearOrUpdateFieldError('date', currentValues({ date: value, time: '' }));
         if (fieldErrors.time) {
             setFieldErrors((prev) => {
                 const next = { ...prev };
@@ -221,6 +213,45 @@ export function BookingPage() {
         clearOrUpdateFieldError('time', currentValues({ time: selectedTime }));
     };
 
+    const validateFields = (fields: BookingField[]): BookingFieldErrors => {
+        const values = currentValues();
+        const errs: BookingFieldErrors = {};
+        for (const f of fields) {
+            const msg = validateBookingField(f, values);
+            if (msg) errs[f] = msg;
+        }
+        return errs;
+    };
+
+    const goNextFromStep = (current: BookingStep) => {
+        setFormError(null);
+        if (current === 1) {
+            const errs = validateFields(['service_ids']);
+            if (Object.keys(errs).length > 0) {
+                setFieldErrors((prev) => ({ ...prev, ...errs }));
+                return;
+            }
+            setStep(2);
+        } else if (current === 2) {
+            const errs = validateFields(['date', 'time']);
+            if (Object.keys(errs).length > 0) {
+                setFieldErrors((prev) => ({ ...prev, ...errs }));
+                if (errs.date) dateInputRef.current?.focus();
+                return;
+            }
+            setStep(3);
+        } else if (current === 3) {
+            const errs = validateFields(['name', 'phone']);
+            if (Object.keys(errs).length > 0) {
+                setFieldErrors((prev) => ({ ...prev, ...errs }));
+                if (errs.name) nameInputRef.current?.focus();
+                else if (errs.phone) phoneInputRef.current?.focus();
+                return;
+            }
+            setStep(4);
+        }
+    };
+
     const selectedSlotObj = slots.find((s) => s.time === time);
 
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -229,10 +260,11 @@ export function BookingPage() {
 
         const values = currentValues();
         const clientErrors = validateBookingForm(values);
-
         if (Object.keys(clientErrors).length > 0) {
             setFieldErrors(clientErrors);
-            focusFirstError(clientErrors);
+            if (clientErrors.service_ids) setStep(1);
+            else if (clientErrors.date || clientErrors.time) setStep(2);
+            else if (clientErrors.name || clientErrors.phone) setStep(3);
             return;
         }
 
@@ -271,15 +303,17 @@ export function BookingPage() {
 
                 if (Object.keys(mappedFieldErrors).length > 0) {
                     setFieldErrors(mappedFieldErrors);
-                    focusFirstError(mappedFieldErrors);
+                    if (mappedFieldErrors.service_ids) setStep(1);
+                    else if (mappedFieldErrors.date || mappedFieldErrors.time) setStep(2);
+                    else if (mappedFieldErrors.name || mappedFieldErrors.phone) setStep(3);
                 }
 
                 if (result.status !== 422 || Object.keys(mappedFieldErrors).length === 0) {
                     setFormError(`⚠️ ${parsed.message}`);
                     setTimeout(() => errorRef.current?.scrollIntoView({ behavior: 'smooth' }), 0);
                 }
-                // همگام‌سازی مجدد ساعت‌های آزاد در صورت بروز تداخل هم‌زمان
                 if (result.status === 409 || result.status === 400) {
+                    setStep(2);
                     setSlotsRefreshKey((k) => k + 1);
                 }
                 return;
@@ -308,6 +342,7 @@ export function BookingPage() {
         setSelectedServiceIds([]);
         setDate(getTodayDateString());
         setTime('');
+        setStep(1);
         setFieldErrors({});
         setFormError(null);
         setSlotsRefreshKey((k) => k + 1);
@@ -318,11 +353,12 @@ export function BookingPage() {
 
     return (
         <Layout
-            subtitle="فرم ثبت نوبت آنلاین"
+            subtitle="فرم ۴ مرحله‌ای رزرو آنلاین نوبت"
             mode="inner"
             navLinks={[
-                { to: '/', label: '← بازگشت به صفحه اصلی' },
-                { to: '/admin/appointments', label: '📋 پنل مدیریت (صاحب‌کار)' },
+                { to: '/', label: '← صفحه اصلی' },
+                { to: '/track', label: '🔍 پیگیری / لغو نوبت' },
+                { to: '/admin/appointments', label: '📋 پنل مدیریت' },
             ]}
         >
             {appointment ? (
@@ -331,7 +367,68 @@ export function BookingPage() {
                 <Card variant="form" as="section" id="booking-section">
                     <div className="section-header">
                         <h2>رزرو آنلاین نوبت</h2>
-                        <p>ابتدا یک یا چند خدمت را انتخاب کنید، سپس روز و ساعت مناسب خود را برگزینید.</p>
+                        <p>در ۴ گام ساده خدمات و زمان دلخواه خود را انتخاب و ثبت کنید.</p>
+                    </div>
+
+                    {/* نوار پیشرفت ۴ مرحله‌ای */}
+                    <nav className="booking-stepper" aria-label="مراحل رزرو نوبت">
+                        {STEPS.map((item) => {
+                            const isActive = step === item.id;
+                            const isCompleted = step > item.id;
+                            return (
+                                <button
+                                    key={item.id}
+                                    type="button"
+                                    disabled={!isCompleted}
+                                    onClick={() => {
+                                        if (isCompleted) setStep(item.id);
+                                    }}
+                                    className={`step-pill${isActive ? ' active' : ''}${isCompleted ? ' completed' : ''}`}
+                                >
+                                    <span className="step-num">
+                                        {isCompleted ? '✓' : toPersianDigits(item.id)}
+                                    </span>
+                                    <span className="step-title">{item.title}</span>
+                                </button>
+                            );
+                        })}
+                    </nav>
+
+                    {/* باکس خلاصه پایدار در تمام ۴ مرحله */}
+                    <div id="persistent-booking-summary" className="persistent-summary-card">
+                        <div className="text-xs font-bold text-[#14213D] mb-2">
+                            📌 خلاصه انتخاب‌های شما
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+                            <div>
+                                <span className="text-xs text-[#64748b] block">خدمت‌های انتخابی:</span>
+                                <strong className="text-[#14213D]">
+                                    {selectedServices.length > 0
+                                        ? selectedServices.map((s) => s.name).join(' + ')
+                                        : 'هنوز خدمتی انتخاب نشده'}
+                                </strong>
+                            </div>
+                            <div>
+                                <span className="text-xs text-[#64748b] block">مدت و هزینه کل:</span>
+                                <strong id="total-duration-value" className="text-[#14213D]">
+                                    {formatDurationSummary(totalDuration)}
+                                </strong>
+                                {' · '}
+                                <strong id="total-price-value" className="text-[#FF6B5B]">
+                                    {formatPrice(totalPrice)}
+                                </strong>
+                            </div>
+                            <div>
+                                <span className="text-xs text-[#64748b] block">روز و ساعت انتخابی:</span>
+                                <strong className="text-[#14213D]">
+                                    {time
+                                        ? `${date} | ${selectedSlotObj?.end_time ? `${toPersianDigits(time)} تا ${toPersianDigits(selectedSlotObj.end_time)}` : toPersianDigits(time)}`
+                                        : step >= 2 && date
+                                          ? `${date} (در انتظار انتخاب ساعت)`
+                                          : 'هنوز انتخاب نشده'}
+                                </strong>
+                            </div>
+                        </div>
                     </div>
 
                     <div ref={errorRef}>
@@ -339,206 +436,265 @@ export function BookingPage() {
                     </div>
 
                     <form id="booking-form" className="booking-form" noValidate onSubmit={handleSubmit}>
-                        {/* گام ۱: انتخاب یک یا چند خدمت */}
-                        <div className="form-group">
-                            <label>۱. انتخاب خدمات مورد نظر (می‌توانید چند خدمت را هم‌زمان انتخاب کنید):</label>
+                        {/* گام ۱: انتخاب خدمات */}
+                        {step === 1 && (
+                            <div className="step-panel">
+                                <div className="form-group">
+                                    <label>گام ۱ — انتخاب یک یا چند خدمت:</label>
 
-                            <div
-                                ref={servicesBoxRef}
-                                id="service-selector"
-                                className={`multi-service-grid${fieldErrors.service_ids ? ' slots-error' : ''}`}
-                            >
-                                {servicesState === 'loading' && (
-                                    <div className="slots-empty-notice">در حال دریافت لیست خدمات از سرور...</div>
-                                )}
-                                {servicesState === 'error' && (
-                                    <div className="slots-empty-notice text-[#c62828]">
-                                        ⚠️ خطا در بارگذاری خدمات (لطفاً از اتصال به سرور اطمینان حاصل کنید).
+                                    <div
+                                        id="service-selector"
+                                        className={`multi-service-grid${fieldErrors.service_ids ? ' slots-error' : ''}`}
+                                    >
+                                        {servicesState === 'loading' && (
+                                            <div className="slots-empty-notice">در حال دریافت لیست خدمات از سرور...</div>
+                                        )}
+                                        {servicesState === 'error' && (
+                                            <div className="slots-empty-notice text-[#c62828]">
+                                                ⚠️ خطا در بارگذاری خدمات (لطفاً از اتصال به سرور اطمینان حاصل کنید).
+                                            </div>
+                                        )}
+                                        {servicesState === 'ready' && services.length === 0 && (
+                                            <div className="slots-empty-notice">
+                                                در حال حاضر هیچ خدمت فعالی برای رزرو وجود ندارد.
+                                            </div>
+                                        )}
+                                        {servicesState === 'ready' &&
+                                            services.map((service) => {
+                                                const isChecked = selectedServiceIds.includes(service.id);
+                                                return (
+                                                    <label
+                                                        key={service.id}
+                                                        className={`service-option-card${isChecked ? ' selected' : ''}`}
+                                                    >
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={isChecked}
+                                                            onChange={() => toggleService(service.id)}
+                                                            className="sr-only"
+                                                        />
+                                                        <div className="flex items-start justify-between gap-2">
+                                                            <div className="flex items-center gap-2.5">
+                                                                <span
+                                                                    className={`service-check-box${isChecked ? ' checked' : ''}`}
+                                                                    aria-hidden="true"
+                                                                >
+                                                                    {isChecked ? '✓' : ''}
+                                                                </span>
+                                                                <span className="font-bold text-[#14213D]">
+                                                                    {service.name}
+                                                                </span>
+                                                            </div>
+                                                            <span className="service-duration">
+                                                                ⏱ {toPersianDigits(service.duration)} دقیقه
+                                                            </span>
+                                                        </div>
+                                                        <div className="mt-2 text-left text-sm font-semibold text-[#FF6B5B]">
+                                                            {formatPrice(service.price)}
+                                                        </div>
+                                                    </label>
+                                                );
+                                            })}
                                     </div>
-                                )}
-                                {servicesState === 'ready' && services.length === 0 && (
-                                    <div className="slots-empty-notice">در حال حاضر هیچ خدمت فعالی برای رزرو وجود ندارد.</div>
-                                )}
-                                {servicesState === 'ready' &&
-                                    services.map((service) => {
-                                        const isChecked = selectedServiceIds.includes(service.id);
-                                        return (
-                                            <label
-                                                key={service.id}
-                                                className={`service-option-card${isChecked ? ' selected' : ''}`}
-                                            >
-                                                <input
-                                                    type="checkbox"
-                                                    checked={isChecked}
-                                                    onChange={() => toggleService(service.id)}
-                                                    className="sr-only"
-                                                />
-                                                <div className="flex items-start justify-between gap-2">
-                                                    <div className="flex items-center gap-2.5">
-                                                        <span
-                                                            className={`service-check-box${isChecked ? ' checked' : ''}`}
-                                                            aria-hidden="true"
-                                                        >
-                                                            {isChecked ? '✓' : ''}
-                                                        </span>
-                                                        <span className="font-bold text-[#14213D]">
-                                                            {service.name}
-                                                        </span>
-                                                    </div>
-                                                    <span className="service-duration">
-                                                        ⏱ {toPersianDigits(service.duration)} دقیقه
-                                                    </span>
-                                                </div>
-                                                <div className="mt-2 text-left text-sm font-semibold text-[#FF6B5B]">
-                                                    {formatPrice(service.price)}
-                                                </div>
-                                            </label>
-                                        );
-                                    })}
-                            </div>
 
-                            {selectedServices.length > 0 && (
-                                <div id="booking-summary-box" className="booking-summary-box">
-                                    <div className="flex flex-wrap items-center justify-between gap-3">
-                                        <div>
-                                            <span className="text-xs text-[#64748b] block">
-                                                خدمات انتخاب‌شده ({toPersianDigits(selectedServices.length)} مورد):
-                                            </span>
-                                            <strong className="text-sm text-[#14213D]">
-                                                {selectedServices.map((s) => s.name).join(' + ')}
-                                            </strong>
+                                    <FieldError id="service-error" message={fieldErrors.service_ids} />
+                                </div>
+
+                                <div className="flex justify-end">
+                                    <Button
+                                        type="button"
+                                        id="step1-next-btn"
+                                        onClick={() => goNextFromStep(1)}
+                                    >
+                                        مرحله بعد: انتخاب روز و زمان ←
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* گام ۲: انتخاب روز و ساعت */}
+                        {step === 2 && (
+                            <div className="step-panel">
+                                <div className="form-group">
+                                    <label htmlFor="date-input">گام ۲ — انتخاب تاریخ و روز حضور:</label>
+                                    <div className={`date-picker-card${fieldErrors.date ? ' input-error' : ''}`}>
+                                        <input
+                                            ref={dateInputRef}
+                                            type="date"
+                                            id="date-input"
+                                            name="date"
+                                            min={todayStr}
+                                            className={fieldErrors.date ? 'input-error' : undefined}
+                                            aria-invalid={Boolean(fieldErrors.date)}
+                                            aria-describedby={fieldErrors.date ? 'date-error' : undefined}
+                                            value={date}
+                                            onChange={(e) => handleDateChange(e.target.value)}
+                                            onBlur={() => handleFieldBlur('date')}
+                                        />
+                                        <span className="date-picker-hint">
+                                            {workingHours
+                                                ? `📅 ساعت کاری این روز: ${toPersianDigits(workingHours.start_time)} الی ${toPersianDigits(workingHours.end_time)}`
+                                                : '📅 روز مورد نظر خود را انتخاب فرمایید'}
+                                        </span>
+                                    </div>
+                                    <FieldError id="date-error" message={fieldErrors.date} />
+                                </div>
+
+                                <div className="form-group">
+                                    <label>
+                                        ساعت‌های شروع ممکن برای مدت {toPersianDigits(totalDuration)} دقیقه:
+                                    </label>
+                                    <div className={fieldErrors.time ? 'slots-error' : undefined}>
+                                        <SlotPicker
+                                            status={slotsStatus}
+                                            slots={slots}
+                                            totalDuration={totalDuration}
+                                            closureReason={closureReason}
+                                            errorMessage={slotsError}
+                                            selectedTime={time}
+                                            onSelect={handleSlotSelect}
+                                        />
+                                    </div>
+                                    {time && (
+                                        <div id="selected-slot-preview" className="selected-slot-preview">
+                                            ✓ بازه حضور انتخابی:{' '}
+                                            <strong id="selected-slot-time">
+                                                {selectedSlotObj?.end_time
+                                                    ? `از ${toPersianDigits(time)} تا ${toPersianDigits(selectedSlotObj.end_time)}`
+                                                    : toPersianDigits(time)}
+                                            </strong>{' '}
+                                            ({toPersianDigits(totalDuration)} دقیقه)
                                         </div>
-                                        <div className="flex flex-wrap gap-4 text-sm">
-                                            <div>
-                                                <span className="text-[#64748b]">مدت کل: </span>
-                                                <strong id="total-duration-value" className="text-[#14213D]">
-                                                    {formatDurationSummary(totalDuration)}
-                                                </strong>
-                                            </div>
-                                            <div>
-                                                <span className="text-[#64748b]">هزینه کل: </span>
-                                                <strong id="total-price-value" className="text-[#FF6B5B]">
-                                                    {formatPrice(totalPrice)}
-                                                </strong>
-                                            </div>
-                                        </div>
+                                    )}
+                                    <FieldError id="time-error" message={fieldErrors.time} />
+                                </div>
+
+                                <div className="flex flex-wrap justify-between gap-3">
+                                    <Button type="button" variant="secondary" onClick={() => setStep(1)}>
+                                        → بازگشت به انتخاب خدمات
+                                    </Button>
+                                    <Button type="button" id="step2-next-btn" onClick={() => goNextFromStep(2)}>
+                                        مرحله بعد: نام و موبایل ←
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* گام ۳: نام و موبایل */}
+                        {step === 3 && (
+                            <div className="step-panel">
+                                <div className="form-group">
+                                    <label htmlFor="customer-name">گام ۳ — نام و نام خانوادگی:</label>
+                                    <input
+                                        ref={nameInputRef}
+                                        type="text"
+                                        id="customer-name"
+                                        name="name"
+                                        maxLength={50}
+                                        placeholder="مثال: علی احمدی"
+                                        className={fieldErrors.name ? 'input-error' : undefined}
+                                        aria-invalid={Boolean(fieldErrors.name)}
+                                        aria-describedby={fieldErrors.name ? 'name-error' : undefined}
+                                        value={name}
+                                        onChange={(e) => {
+                                            const val = e.target.value;
+                                            setName(val);
+                                            clearOrUpdateFieldError('name', currentValues({ name: val }));
+                                        }}
+                                        onBlur={() => handleFieldBlur('name')}
+                                    />
+                                    <FieldError id="name-error" message={fieldErrors.name} />
+                                </div>
+
+                                <div className="form-group">
+                                    <label htmlFor="customer-phone">شماره موبایل:</label>
+                                    <input
+                                        ref={phoneInputRef}
+                                        type="tel"
+                                        id="customer-phone"
+                                        name="phone"
+                                        maxLength={11}
+                                        placeholder="مثال: 09123456789"
+                                        dir="ltr"
+                                        className={fieldErrors.phone ? 'input-error' : undefined}
+                                        aria-invalid={Boolean(fieldErrors.phone)}
+                                        aria-describedby={fieldErrors.phone ? 'phone-error' : undefined}
+                                        value={phone}
+                                        onChange={(e) => {
+                                            const val = e.target.value;
+                                            setPhone(val);
+                                            clearOrUpdateFieldError('phone', currentValues({ phone: val }));
+                                        }}
+                                        onBlur={() => handleFieldBlur('phone')}
+                                    />
+                                    <FieldError id="phone-error" message={fieldErrors.phone} />
+                                </div>
+
+                                <div className="flex flex-wrap justify-between gap-3">
+                                    <Button type="button" variant="secondary" onClick={() => setStep(2)}>
+                                        → بازگشت به انتخاب روز و زمان
+                                    </Button>
+                                    <Button type="button" id="step3-next-btn" onClick={() => goNextFromStep(3)}>
+                                        مرحله بعد: بررسی و تأیید ←
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* گام ۴: تأیید نهایی */}
+                        {step === 4 && (
+                            <div className="step-panel">
+                                <div className="summary-box">
+                                    <div className="summary-item">
+                                        <span className="summary-label">نام مشتری:</span>
+                                        <span className="summary-value">{name.trim()}</span>
+                                    </div>
+                                    <div className="summary-item">
+                                        <span className="summary-label">شماره موبایل:</span>
+                                        <span className="summary-value" dir="ltr">
+                                            {normalizeDigits(phone.trim())}
+                                        </span>
+                                    </div>
+                                    <div className="summary-item">
+                                        <span className="summary-label">خدمت‌های انتخاب‌شده:</span>
+                                        <span className="summary-value">
+                                            {selectedServices.map((s) => s.name).join(' + ')}
+                                        </span>
+                                    </div>
+                                    <div className="summary-item">
+                                        <span className="summary-label">مدت کل:</span>
+                                        <span className="summary-value">{formatDurationSummary(totalDuration)}</span>
+                                    </div>
+                                    <div className="summary-item">
+                                        <span className="summary-label">هزینه کل:</span>
+                                        <span className="summary-value">{formatPrice(totalPrice)}</span>
+                                    </div>
+                                    <div className="summary-item">
+                                        <span className="summary-label">تاریخ حضور:</span>
+                                        <span className="summary-value">{date}</span>
+                                    </div>
+                                    <div className="summary-item">
+                                        <span className="summary-label">بازه حضور:</span>
+                                        <span className="summary-value highlight">
+                                            {selectedSlotObj?.end_time
+                                                ? `از ${toPersianDigits(time)} تا ${toPersianDigits(selectedSlotObj.end_time)}`
+                                                : toPersianDigits(time)}
+                                        </span>
                                     </div>
                                 </div>
-                            )}
 
-                            <FieldError id="service-error" message={fieldErrors.service_ids} />
-                        </div>
-
-                        {/* گام ۲: انتخاب تاریخ حضور */}
-                        <div className="form-group">
-                            <label htmlFor="date-input">۲. تاریخ و روز حضور:</label>
-                            <div className={`date-picker-card${fieldErrors.date ? ' input-error' : ''}`}>
-                                <input
-                                    ref={dateInputRef}
-                                    type="date"
-                                    id="date-input"
-                                    name="date"
-                                    min={todayStr}
-                                    className={fieldErrors.date ? 'input-error' : undefined}
-                                    aria-invalid={Boolean(fieldErrors.date)}
-                                    aria-describedby={fieldErrors.date ? 'date-error' : undefined}
-                                    value={date}
-                                    onChange={(e) => handleDateChange(e.target.value)}
-                                    onBlur={() => handleFieldBlur('date')}
-                                />
-                                <span className="date-picker-hint">
-                                    {workingHours
-                                        ? `📅 ساعت کاری این روز: ${toPersianDigits(workingHours.start_time)} الی ${toPersianDigits(workingHours.end_time)}`
-                                        : '📅 روز مورد نظر خود را انتخاب فرمایید'}
-                                </span>
-                            </div>
-                            <FieldError id="date-error" message={fieldErrors.date} />
-                        </div>
-
-                        {/* گام ۳: ساعت‌های شروع مجاز بر اساس مدت کل خدمات */}
-                        <div className="form-group">
-                            <label>
-                                ۳. ساعت‌های شروع در دسترس
-                                {totalDuration > 0
-                                    ? ` (فیلترشده برای ${toPersianDigits(totalDuration)} دقیقه):`
-                                    : ':'}
-                            </label>
-                            <div ref={slotsRef} className={fieldErrors.time ? 'slots-error' : undefined}>
-                                <SlotPicker
-                                    status={slotsStatus}
-                                    slots={slots}
-                                    totalDuration={totalDuration}
-                                    closureReason={closureReason}
-                                    errorMessage={slotsError}
-                                    selectedTime={time}
-                                    onSelect={handleSlotSelect}
-                                />
-                            </div>
-                            {time && (
-                                <div id="selected-slot-preview" className="selected-slot-preview">
-                                    ✓ بازه حضور انتخابی شما:{' '}
-                                    <strong id="selected-slot-time">
-                                        {selectedSlotObj?.end_time
-                                            ? `از ${toPersianDigits(time)} تا ${toPersianDigits(selectedSlotObj.end_time)}`
-                                            : toPersianDigits(time)}
-                                    </strong>{' '}
-                                    {totalDuration > 0 && `(${toPersianDigits(totalDuration)} دقیقه)`}
+                                <div className="flex flex-wrap justify-between gap-3">
+                                    <Button type="button" variant="secondary" onClick={() => setStep(3)}>
+                                        → ویرایش مشخصات
+                                    </Button>
+                                    <Button type="submit" loading={submitting}>
+                                        <span id="btn-text">
+                                            {submitting ? 'در حال ثبت نوبت...' : '✓ تأیید و ثبت نهایی نوبت'}
+                                        </span>
+                                    </Button>
                                 </div>
-                            )}
-                            <FieldError id="time-error" message={fieldErrors.time} />
-                        </div>
-
-                        {/* گام ۴: مشخصات تماس مشتری */}
-                        <div className="form-group">
-                            <label htmlFor="customer-name">۴. نام و نام خانوادگی:</label>
-                            <input
-                                ref={nameInputRef}
-                                type="text"
-                                id="customer-name"
-                                name="name"
-                                maxLength={50}
-                                placeholder="مثال: علی احمدی"
-                                className={fieldErrors.name ? 'input-error' : undefined}
-                                aria-invalid={Boolean(fieldErrors.name)}
-                                aria-describedby={fieldErrors.name ? 'name-error' : undefined}
-                                value={name}
-                                onChange={(e) => {
-                                    const val = e.target.value;
-                                    setName(val);
-                                    clearOrUpdateFieldError('name', currentValues({ name: val }));
-                                }}
-                                onBlur={() => handleFieldBlur('name')}
-                            />
-                            <FieldError id="name-error" message={fieldErrors.name} />
-                        </div>
-
-                        <div className="form-group">
-                            <label htmlFor="customer-phone">شماره موبایل:</label>
-                            <input
-                                ref={phoneInputRef}
-                                type="tel"
-                                id="customer-phone"
-                                name="phone"
-                                maxLength={11}
-                                placeholder="مثال: 09123456789"
-                                dir="ltr"
-                                className={fieldErrors.phone ? 'input-error' : undefined}
-                                aria-invalid={Boolean(fieldErrors.phone)}
-                                aria-describedby={fieldErrors.phone ? 'phone-error' : undefined}
-                                value={phone}
-                                onChange={(e) => {
-                                    const val = e.target.value;
-                                    setPhone(val);
-                                    clearOrUpdateFieldError('phone', currentValues({ phone: val }));
-                                }}
-                                onBlur={() => handleFieldBlur('phone')}
-                            />
-                            <FieldError id="phone-error" message={fieldErrors.phone} />
-                        </div>
-
-                        <Button type="submit" block loading={submitting}>
-                            <span id="btn-text">{submitting ? 'در حال ثبت نوبت...' : 'ثبت نهایی نوبت'}</span>
-                        </Button>
+                            </div>
+                        )}
                     </form>
                 </Card>
             )}

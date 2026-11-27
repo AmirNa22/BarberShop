@@ -36,6 +36,7 @@ export interface BookedServiceDetail {
 
 export interface AppointmentSummary {
     id: number;
+    tracking_code?: string;
     name: string;
     phone: string;
     service_name: string;

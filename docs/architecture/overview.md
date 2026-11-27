@@ -15,7 +15,8 @@
   - `frontend/src/features/`: منطق و صفحات هر فیچر به صورت مستقل:
     - `services/`: صفحه اصلی خدمات فعال (`/`) و صفحه مدیریت خدمات در پنل مدیر (`/admin/services`)
     - `working-hours/`: صفحه مدیریت ساعات کاری، تعطیلات و مرخصی ساعتی (`/admin/working-hours`)
-    - `booking/`: فرم رزرو، انتخاب تاریخ، دکمه‌های اسلات ۳۰ دقیقه‌ای و کارت تأییدیه (`/booking`)
+    - `booking/`: فرم رزرو ۴ مرحله‌ای با باکس خلاصه زنده، انتخاب تاریخ و ساعت و کارت کد پیگیری (`/booking`)
+    - `tracking/`: صفحه پیگیری اختصاصی و لغو آنلاین نوبت با موبایل و کد ۶ رقمی (`/track`)
     - `auth/`: زمینه احراز هویت (`AuthContext`)، صفحه ورود مدیر (`/admin/login`) و محافظ مسیر (`ProtectedRoute`)
     - `appointments/`: پنل مدیریت محافظت‌شده صاحب‌کار، آمار روزانه و جدول نوبت‌ها با قابلیت لغو (`/admin/appointments`)
   - `frontend/src/lib/`: لایه مشترک ارسال درخواست‌های API با سقف زمانی (`api.ts`) و فرمت‌دهی اعداد و تاریخ (`formatters.ts`).
@@ -28,18 +29,18 @@
   - `backend/config.py` و `backend/logging_config.py`: بارگذاری متمرکز `.env` و تنظیمات (مبدأهای مجاز CORS، کلید/اعتبار اولیه ورود و مسیر لاگ) و راه‌اندازی لاگر استاندارد پایتون (`RotatingFileHandler` در `backend/logs/app.log`).
   - `backend/security.py`: توابع هش امن رمز عبور (`PBKDF2-HMAC-SHA256`) و صدور/اعتبارسنجی توکن JWT (`HS256`).
   - `backend/routers/`: دریافت درخواست‌های HTTP و محافظت از مسیرهای مدیریتی با `require_admin` (`auth_router`، `services_router`، `booking_router`، `appointments_router`، `working_hours_router`).
-  - `backend/services/`: منطق کسب‌وکار مستقل از HTTP و اجرای قوانین `R1` تا `R8` (`auth_service`، `services_service`، `booking_service`، `appointments_service`، `working_hours_service`).
+  - `backend/services/`: منطق کسب‌وکار مستقل از HTTP و اجرای قوانین `R1` تا `R9` (`auth_service`، `services_service`، `booking_service`، `appointments_service`، `working_hours_service`).
   - `backend/schemas/`: مدل‌های Pydantic و اعتبارسنجی ساختار ورودی‌ها (`auth.py`، `services.py`، `working_hours.py`، `appointments.py`).
 
 ### ۱.۳. پایگاه‌داده (`backend/database.py`، `backend/migrations/` و `backend/barbershop.db`)
 - از موتور پایگاه‌داده رابطه‌ای و بدون سرور **SQLite** استفاده می‌کند.
-- فایل `backend/database.py` وظیفه اتصال به `backend/barbershop.db`، ساخت جداول پایه (`services` و `appointments`)، اجرای خودکار فایل‌های شماره‌گذاری‌شده در `backend/migrations/` (`001_create_admin_users.sql`، `002_add_service_is_active.sql`، `003_create_working_hours_and_time_off.sql`، `004_add_appointment_duration_and_services.sql`) و مقداردهی اولیه مدیر و ساعات کاری پیش‌فرض را بر عهده دارد.
+- فایل `backend/database.py` وظیفه اتصال به `backend/barbershop.db`، ساخت جداول پایه (`services` و `appointments`)، اجرای خودکار فایل‌های شماره‌گذاری‌شده در `backend/migrations/` (`001_create_admin_users.sql` تا `005_add_appointment_tracking_code.sql`) و مقداردهی اولیه مدیر، ساعات کاری و کد پیگیری نوبت‌های قبلی را بر عهده دارد.
 - فایل باینری دیتابیس محلی در `.gitignore` قرار دارد و در گیت ذخیره نمی‌شود.
 
 ### ۱.۴. تست‌های خودکار بک‌اند (`backend/tests/`)
-- رفتار تمام مسیرهای API، احراز هویت مدیر، ساعات کاری/مرخصی و قوانین `R1` تا `R8` توسط **Pytest** و کلاینت تست FastAPI در پوشه `backend/tests/` قفل شده است.
+- رفتار تمام مسیرهای API، احراز هویت مدیر، ساعات کاری/مرخصی و قوانین `R1` تا `R9` توسط **Pytest** و کلاینت تست FastAPI در پوشه `backend/tests/` قفل شده است.
 - هر تست روی یک فایل دیتابیس موقت و ایزوله اجرا می‌شود تا داده‌های محلی `backend/barbershop.db` دست‌نخورده باقی بمانند.
-- تفکیک فایل‌های تست متناظر با حوزه‌های سامانه است: `test_auth.py`، `test_services.py`، `test_booking.py`، `test_service_based_booking.py`، `test_appointments.py`، `test_working_hours.py` و `test_robustness.py`.
+- تفکیک فایل‌های تست متناظر با حوزه‌های سامانه است: `test_auth.py`، `test_services.py`، `test_booking.py`، `test_service_based_booking.py`، `test_customer_experience.py`، `test_appointments.py`، `test_working_hours.py` و `test_robustness.py`.
 
 ---
 

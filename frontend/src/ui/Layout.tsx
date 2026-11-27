@@ -39,6 +39,9 @@ export function Layout({
                         <Link to="/booking" className="btn btn-primary btn-cta">
                             📅 رزرو آنلاین نوبت
                         </Link>
+                        <Link to="/track" className="btn btn-secondary btn-cta">
+                            🔍 پیگیری نوبت
+                        </Link>
                         <Link to="/admin/appointments" className="btn btn-secondary btn-cta">
                             📋 پنل مدیریت (صاحب‌کار)
                         </Link>

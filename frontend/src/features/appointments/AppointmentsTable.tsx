@@ -19,6 +19,7 @@ export function AppointmentsTable({
                 <thead>
                     <tr>
                         <th>بازه زمانی</th>
+                        <th>کد پیگیری</th>
                         <th>نام مشتری</th>
                         <th>شماره موبایل</th>
                         <th>خدمات</th>
@@ -38,6 +39,11 @@ export function AppointmentsTable({
                                         {apt.end_time
                                             ? `${apt.time} - ${apt.end_time}`
                                             : apt.time}
+                                    </span>
+                                </td>
+                                <td>
+                                    <span dir="ltr" className="text-xs font-mono font-bold text-[#14213D]">
+                                        {apt.tracking_code || '-'}
                                     </span>
                                 </td>
                                 <td className="customer-name-cell">

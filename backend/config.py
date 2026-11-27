@@ -59,3 +59,13 @@ def get_auth_expire_minutes() -> int:
         return minutes if minutes > 0 else 480
     except ValueError:
         return 480
+
+
+def get_cancellation_deadline_hours() -> int:
+    """حداقل مهلت مجاز لغو نوبت توسط مشتری پیش از ساعت شروع (قانون R9، پیش‌فرض ۲ ساعت)"""
+    raw = os.getenv("CANCELLATION_DEADLINE_HOURS", "2").strip()
+    try:
+        hours = int(raw)
+        return hours if hours >= 0 else 2
+    except ValueError:
+        return 2

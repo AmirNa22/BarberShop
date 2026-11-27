@@ -1,5 +1,6 @@
 import logging
 import os
+import secrets
 import sqlite3
 
 from config import MIGRATIONS_DIR, get_admin_seed_credentials
@@ -45,6 +46,33 @@ def run_migrations(conn: sqlite3.Connection) -> None:
         )
         conn.commit()
         logger.info("Migration اجرا شد: %s", migration_file.name)
+
+
+def generate_unique_tracking_code(cursor: sqlite3.Cursor) -> str:
+    """تولید کد پیگیری ۶ رقمی عددی و یکتا برای نوبت"""
+    while True:
+        code = str(secrets.randbelow(900000) + 100000)
+        cursor.execute("SELECT 1 FROM appointments WHERE tracking_code = ?", (code,))
+        if not cursor.fetchone():
+            return code
+
+
+def backfill_missing_tracking_codes(conn: sqlite3.Connection) -> None:
+    """مقداردهی کد پیگیری ۶ رقمی برای نوبت‌های قدیمی فاقد کد پیگیری"""
+    cursor = conn.cursor()
+    cursor.execute("SELECT id FROM appointments WHERE tracking_code IS NULL OR tracking_code = ''")
+    missing_rows = cursor.fetchall()
+    if not missing_rows:
+        return
+
+    for row in missing_rows:
+        code = generate_unique_tracking_code(cursor)
+        cursor.execute(
+            "UPDATE appointments SET tracking_code = ? WHERE id = ?",
+            (code, row["id"]),
+        )
+    conn.commit()
+    logger.info("کد پیگیری ۶ رقمی برای %s نوبت قبلی تولید شد.", len(missing_rows))
 
 
 def seed_initial_admin(conn: sqlite3.Connection) -> None:
@@ -137,6 +165,7 @@ def init_db():
 
         # اجرای migrationهای ساختار جدید
         run_migrations(conn)
+        backfill_missing_tracking_codes(conn)
         seed_initial_admin(conn)
         seed_default_working_hours(conn)
     finally:

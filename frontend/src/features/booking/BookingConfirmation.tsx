@@ -9,17 +9,33 @@ interface BookingConfirmationProps {
 }
 
 export function BookingConfirmation({ appointment, onBookAnother }: BookingConfirmationProps) {
+    const trackingUrl = appointment.tracking_code
+        ? `/track?phone=${encodeURIComponent(appointment.phone)}&code=${encodeURIComponent(appointment.tracking_code)}`
+        : '/track';
+
     return (
         <Card variant="confirmation" as="section" id="confirmation-section">
             <div className="confirmation-header">
                 <span className="confirmation-icon">🎉</span>
                 <h2>نوبت شما با موفقیت ثبت شد!</h2>
-                <p>خلاصه مشخصات نوبت رزرو شده به شرح زیر است:</p>
+                <p>لطفاً کد پیگیری ۶ رقمی زیر را برای مشاهده یا لغو نوبت نزد خود نگه دارید:</p>
             </div>
+
+            {appointment.tracking_code && (
+                <div className="tracking-code-highlight">
+                    <span className="text-sm text-[#475569]">کد پیگیری ۶ رقمی شما:</span>
+                    <strong id="summary-tracking-code" dir="ltr" className="tracking-code-value">
+                        {appointment.tracking_code}
+                    </strong>
+                    <span className="text-xs text-[#64748b]">
+                        (با شماره موبایل و این کد می‌توانید در صفحه «پیگیری نوبت» وضعیت رزرو خود را ببینید)
+                    </span>
+                </div>
+            )}
 
             <div className="summary-box">
                 <div className="summary-item">
-                    <span className="summary-label">شناسه نوبت (کد رهگیری):</span>
+                    <span className="summary-label">شناسه نوبت:</span>
                     <span id="summary-id" className="summary-value badge">
                         #{toPersianDigits(appointment.id)}
                     </span>
@@ -61,7 +77,7 @@ export function BookingConfirmation({ appointment, onBookAnother }: BookingConfi
                     <span id="summary-date" className="summary-value">{appointment.date}</span>
                 </div>
                 <div className="summary-item">
-                    <span className="summary-label">بازه حضور:</span>
+                    <span className="summary-label">ساعت حضور:</span>
                     <span id="summary-time" className="summary-value highlight">
                         {appointment.end_time
                             ? `از ${toPersianDigits(appointment.time)} تا ${toPersianDigits(appointment.end_time)}`
@@ -71,10 +87,13 @@ export function BookingConfirmation({ appointment, onBookAnother }: BookingConfi
             </div>
 
             <div className="confirmation-actions">
+                <Link to={trackingUrl} className="btn btn-primary">
+                    🔍 پیگیری یا لغو این نوبت
+                </Link>
                 <Button variant="secondary" onClick={onBookAnother}>
                     ثبت یک نوبت دیگر
                 </Button>
-                <Link to="/" className="btn btn-primary">
+                <Link to="/" className="btn btn-secondary">
                     بازگشت به صفحه اصلی
                 </Link>
             </div>

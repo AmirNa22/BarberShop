@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime
+from database import generate_unique_tracking_code
 from schemas.appointments import AppointmentCreate, parse_iso_date
 from services import ServiceError, open_db_connection
 from services.working_hours_service import (
@@ -264,10 +265,11 @@ def create_new_appointment(payload: AppointmentCreate) -> dict:
                     field="time",
                 )
 
+        tracking_code = generate_unique_tracking_code(cursor)
         cursor.execute(
             """
-            INSERT INTO appointments (name, phone, service_name, date, time, status, duration, total_price)
-            VALUES (?, ?, ?, ?, ?, 'active', ?, ?)
+            INSERT INTO appointments (name, phone, service_name, date, time, status, duration, total_price, tracking_code)
+            VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)
             """,
             (
                 payload.name,
@@ -277,6 +279,7 @@ def create_new_appointment(payload: AppointmentCreate) -> dict:
                 payload.time,
                 total_duration,
                 total_price,
+                tracking_code,
             ),
         )
         appointment_id = cursor.lastrowid
@@ -299,8 +302,9 @@ def create_new_appointment(payload: AppointmentCreate) -> dict:
         conn.close()
 
     logger.info(
-        "نوبت جدید ثبت شد | id=%s date=%s time=%s end=%s duration=%s services=%s",
+        "نوبت جدید ثبت شد | id=%s code=%s date=%s time=%s end=%s duration=%s services=%s",
         appointment_id,
+        tracking_code,
         payload.date,
         payload.time,
         end_time_str,
@@ -313,6 +317,7 @@ def create_new_appointment(payload: AppointmentCreate) -> dict:
         "message": "نوبت شما با موفقیت ثبت شد.",
         "appointment": {
             "id": appointment_id,
+            "tracking_code": tracking_code,
             "name": payload.name,
             "phone": payload.phone,
             "service_name": combined_service_name,

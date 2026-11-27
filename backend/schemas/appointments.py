@@ -19,6 +19,7 @@ VALID_SLOTS = [
 
 ISO_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 IR_PHONE_PATTERN = re.compile(r"^09\d{9}$")
+TRACKING_CODE_PATTERN = re.compile(r"^\d{6}$")
 SLOT_TIME_PATTERN = re.compile(r"^([01]\d|2[0-3]):(00|15|30|45)$")
 # نگهداری نام قبلی برای سازگاری در صورت ایمپورت بیرونی
 HALF_HOUR_TIME_PATTERN = SLOT_TIME_PATTERN
@@ -33,6 +34,26 @@ def normalize_digits(text: str) -> str:
     for i in range(10):
         text = text.replace(persian_digits[i], str(i)).replace(arabic_digits[i], str(i))
     return text
+
+
+def parse_iranian_phone(value: str) -> str:
+    """اعتبارسنجی شماره موبایل ۱۱ رقمی ایران پس از نرمال‌سازی ارقام فارسی/عربی"""
+    normalized = normalize_digits((value or "").strip())
+    if not normalized:
+        raise ValueError("وارد کردن شماره موبایل الزامی است.")
+    if not IR_PHONE_PATTERN.match(normalized):
+        raise ValueError("شماره موبایل نامعتبر است. شماره باید ۱۱ رقم بوده و با ۰۹ شروع شود (مثال: 09123456789).")
+    return normalized
+
+
+def parse_tracking_code(value: str) -> str:
+    """اعتبارسنجی کد پیگیری ۶ رقمی پس از نرمال‌سازی ارقام فارسی/عربی"""
+    normalized = normalize_digits((value or "").strip())
+    if not normalized:
+        raise ValueError("وارد کردن کد پیگیری ۶ رقمی الزامی است.")
+    if not TRACKING_CODE_PATTERN.match(normalized):
+        raise ValueError("کد پیگیری باید دقیقاً ۶ رقم عددی باشد.")
+    return normalized
 
 
 def parse_iso_date(value: str) -> str:
@@ -70,12 +91,7 @@ class AppointmentCreate(BaseModel):
     @field_validator("phone")
     @classmethod
     def validate_phone(cls, v: str) -> str:
-        normalized = normalize_digits((v or "").strip())
-        if not normalized:
-            raise ValueError("وارد کردن شماره موبایل الزامی است.")
-        if not IR_PHONE_PATTERN.match(normalized):
-            raise ValueError("شماره موبایل نامعتبر است. شماره باید ۱۱ رقم بوده و با ۰۹ شروع شود (مثال: 09123456789).")
-        return normalized
+        return parse_iranian_phone(v)
 
     @field_validator("service_ids")
     @classmethod
@@ -119,3 +135,18 @@ class AppointmentCreate(BaseModel):
         if not self.service_ids and not self.service_name:
             raise ValueError("انتخاب حداقل یک خدمت الزامی است.")
         return self
+
+
+class CustomerTrackingLookup(BaseModel):
+    phone: str = Field(..., description="شماره موبایل مشتری")
+    tracking_code: str = Field(..., description="کد پیگیری ۶ رقمی نوبت")
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(cls, v: str) -> str:
+        return parse_iranian_phone(v)
+
+    @field_validator("tracking_code")
+    @classmethod
+    def validate_tracking_code(cls, v: str) -> str:
+        return parse_tracking_code(v)
